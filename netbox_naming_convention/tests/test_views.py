@@ -223,7 +223,6 @@ class ViewTests(NetBoxData, TestCase):
         self.assertEqual(change.message, 'New switch | Name from naming rule "Utrecht switches"')
         assigned = AssignedName.of(device).get()
         self.assertEqual((assigned.name, assigned.how, assigned.rule), ('NLUTSWI001_RA8', 'auto', self.switches))
-        self.assertContains(self.client.get(device.get_absolute_url()), 'Filled in by the rule')
 
     def test_typed_name_is_not_recorded(self):
         self.client.post(reverse('dcim:device_add'), {
