@@ -44,7 +44,7 @@ that, the lock would drop the moment the empty form found no rule.
 | `values.py` | `object_from_values()`: an unsaved object built from form or API values (only related objects the user may view), for suggesting and reserving names. |
 | `signals.py` | The save hooks, connected for each kind's model by `signals.connect()` in `ready()`. |
 | `api/patches.py` | The wrapped NetBox serializers (see below). |
-| `template_content.py`, `templates/.../inc/name_form.html` | The naming panel, the name field script on the add and edit forms, and the note on netbox-change-approval's change request page. |
+| `template_content.py`, `templates/.../inc/name_form.html` | The name field script on the add and edit forms, and the note on netbox-change-approval's change request page. |
 | `reference.py`, `views.TemplateReferenceView` | The template reference page linked from the rule form. Tests check it lists every value root and filter of `template.py`. |
 | `forms.py` | The rule form. `object_type` and `number_source` are `HTMXSelect`s: changing them draws the form again with only the conditions, *Wait for* values and number fields that apply (like NetBox's rack form does for rack types). |
 | `report.py`, `views.NamingReportView` | The naming report (see below). |
@@ -62,7 +62,7 @@ this order.
 
 An object with the exclusion tag (setting `exclude_tag`) has no rule:
 `find_rule()` returns None for it and `rule_objects()` skips it, so every
-hook, panel and list treats it like an object no rule names. Its name is
+hook and list treats it like an object no rule names. Its name is
 still read when numbers are counted, so a number it holds is never handed
 out again. The report and the rename page check `is_excluded()` first to
 tell it apart from an object no rule matches.
@@ -172,7 +172,7 @@ generic foreign key and is deleted with it (post_delete).
    suggested by naming rule ..." to the change log message (the view sets
    the message only after validation).
 
-`AssignedName` is what the device panel ("Given by") reads. The note on
+`AssignedName` records how a name was given. The note on
 netbox-change-approval's change request page is a
 `PluginTemplateExtension.alerts()` for the model label
 `netbox_change_approval.changerequest`: just a string, so nothing is
@@ -324,7 +324,7 @@ virtual machines and racks needs a name for the same reason.
 `tests/test_template.py` (no database), `tests/test_naming.py` (numbers,
 series, enforcement, editing, number from IP, two saves at once),
 `tests/test_api.py`, `tests/test_views.py` (rule pages, device form, CSV
-import, device panel) and `tests/test_change_approval.py` (skipped unless
+import) and `tests/test_change_approval.py` (skipped unless
 installed). With change-approval installed the other tests write as an
 approved change would (`NetBoxData.gated = False`), so its gate stays out of
 their way.
