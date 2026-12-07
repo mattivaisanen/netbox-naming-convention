@@ -6,9 +6,9 @@ from django.urls import reverse
 from netbox.plugins import PluginTemplateExtension
 
 from .kinds import KINDS
-from .matching import exclude_tag, find_rule, is_excluded, kind_rules
+from .matching import find_rule, kind_rules
 from .models import AssignedName
-from .naming import number_in_name, follows, suggest
+from .naming import follows, suggest
 from .settings import get_setting
 
 #: The add and edit pages that get the form helper (the name field script): view name -> (kind, mode).
@@ -16,34 +16,6 @@ FORM_VIEWS = {
     **{kind.add_view: (kind, 'add') for kind in KINDS.values()},
     **{kind.edit_view: (kind, 'edit') for kind in KINDS.values()},
 }
-
-
-class NamingPanel(PluginTemplateExtension):
-    """On a device, virtual machine or rack: its rule, whether its name follows it, and the suggestion if not."""
-    models = tuple(kind.model_label for kind in KINDS.values())
-
-    def right_page(self):
-        obj = self.context['object']
-        if is_excluded(obj):
-            return self.render('netbox_naming_convention/inc/naming_panel.html', extra_context={
-                'excluded': exclude_tag(),
-            })
-        rule = find_rule(obj)
-        if rule is None:
-            return ''
-        _rule, fits = follows(obj, rule)
-        result = suggest(obj, rule)
-        number = (
-            number_in_name(
-                obj.name, result.prefix, result.suffix, 'name', rule.member_suffix, rule.letters, rule.name_match,
-            )
-            if result.series else None
-        )
-        return self.render('netbox_naming_convention/inc/naming_panel.html', extra_context={
-            'rule': rule, 'fits': fits, 'suggestion': result, 'number': number,
-            'number_text': rule.format_number(number) if number is not None else '',
-            'assigned': AssignedName.lookup(obj, obj.name),
-        })
 
 
 class NameFormHelper(PluginTemplateExtension):
@@ -153,4 +125,4 @@ def requested_object(change, user):
     return obj
 
 
-template_extensions = [NamingPanel, NameFormHelper, ChangeRequestNaming]
+template_extensions = [NameFormHelper, ChangeRequestNaming]

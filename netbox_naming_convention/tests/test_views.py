@@ -1,4 +1,4 @@
-"""Web pages: rules, the device form helper, the device panel, CSV import."""
+"""Web pages: rules, the device form helper, CSV import."""
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -124,16 +124,6 @@ class ViewTests(NetBoxData, TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Device.objects.filter(name='my-switch').exists())
 
-    def test_device_panel(self):
-        device = self.device(rack=self.ra8)
-        page = self.client.get(device.get_absolute_url())
-        self.assertContains(page, 'follows the rule')
-        device.rack = self.ra9
-        device.save()
-        page = self.client.get(device.get_absolute_url())
-        self.assertContains(page, 'does not follow the rule')
-        self.assertContains(page, 'NLUTSWI001_RA9')
-
     def test_csv_import_without_names(self):
         csv = 'site,role,device_type,manufacturer,rack,status\n' + '\n'.join(
             f'Utrecht,Access,C9300-48P,Cisco,{rack},active' for rack in ('RA8', 'RA9')
@@ -233,7 +223,6 @@ class ViewTests(NetBoxData, TestCase):
         self.assertEqual(change.message, 'New switch | Name from naming rule "Utrecht switches"')
         assigned = AssignedName.of(device).get()
         self.assertEqual((assigned.name, assigned.how, assigned.rule), ('NLUTSWI001_RA8', 'auto', self.switches))
-        self.assertContains(self.client.get(device.get_absolute_url()), 'Filled in by the rule')
 
     def test_typed_name_is_not_recorded(self):
         self.client.post(reverse('dcim:device_add'), {

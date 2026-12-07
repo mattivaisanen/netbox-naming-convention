@@ -4,14 +4,14 @@ suggests, and taking a number for real.
 
 - `suggest()` works out the name an object would get, without saving or
   reserving anything (the object forms, the API's suggest endpoint, the
-  naming panel).
+  change request note).
 - `assign()` does it for real while the series row is locked, inside the
   save's transaction, so two objects saved at the same time never get the
   same number. signals.py calls it.
 - `release()` gives back the number of an object that was never approved.
 - `check_typed_name()` is the "refuse" enforcement for names people type.
-- `follows()` tells whether an object's name fits its rule (naming panel,
-  the rule's list of objects that don't).
+- `follows()` tells whether an object's name fits its rule (the edit
+  form, the rule's list of objects that don't).
 - `reserve()` takes names ahead of time, before their objects exist. Their
   numbers count as used until the reservation is used up or expires.
   `free_reservations()` removes reservations and gives their numbers back.

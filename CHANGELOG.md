@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Removed:
+
+- The *Naming* card on device, virtual machine and rack pages. The rule
+  page and the *Naming report* still show which names follow their rules.
+
 ## 0.5.2 (2026-11-21)
 
 New:
