@@ -1,24 +1,36 @@
 from rest_framework import serializers
 
 from dcim.api.serializers import (
-    DeviceRoleSerializer, DeviceTypeSerializer, LocationSerializer, PlatformSerializer, RackRoleSerializer,
-    RackTypeSerializer, RegionSerializer, SiteGroupSerializer, SiteSerializer,
+    DeviceRoleSerializer,
+    DeviceTypeSerializer,
+    LocationSerializer,
+    PlatformSerializer,
+    RackRoleSerializer,
+    RackTypeSerializer,
+    RegionSerializer,
+    SiteGroupSerializer,
+    SiteSerializer,
 )
+from dcim.models import DeviceRole, DeviceType, Location, Platform, RackRole, RackType, Region, Site, SiteGroup
 from extras.api.serializers import TagSerializer
+from extras.models import Tag
 from netbox.api.fields import ChoiceField, SerializedPKRelatedField
 from netbox.api.serializers import NetBoxModelSerializer
 from tenancy.api.serializers import TenantSerializer
-from virtualization.api.serializers import ClusterSerializer, VirtualMachineTypeSerializer
-
-from dcim.models import DeviceRole, DeviceType, Location, Platform, RackRole, RackType, Region, Site, SiteGroup
-from extras.models import Tag
 from tenancy.models import Tenant
+from virtualization.api.serializers import ClusterSerializer, VirtualMachineTypeSerializer
 from virtualization.models import Cluster, VirtualMachineType
 
 from ..kinds import KINDS
 from ..models import (
-    EnforcementChoices, NameMatchChoices, NamingRule, NumberScopeChoices, NumberSourceChoices, ObjectTypeChoices,
-    ReservedName, TagMatchChoices,
+    EnforcementChoices,
+    NameMatchChoices,
+    NamingRule,
+    NumberScopeChoices,
+    NumberSourceChoices,
+    ObjectTypeChoices,
+    ReservedName,
+    TagMatchChoices,
 )
 from ..naming import RESERVE_LIMIT
 

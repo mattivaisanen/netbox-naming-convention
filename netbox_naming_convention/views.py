@@ -19,7 +19,14 @@ from utilities.views import ConditionalLoginRequiredMixin, get_viewname, registe
 from . import filtersets, forms, preview, reference, tables
 from .kinds import KINDS
 from .matching import (
-    exclude_tag, find_rule, is_excluded, kind_rules, object_tag_slugs, rule_objects, visible_rules, with_shared_trees,
+    exclude_tag,
+    find_rule,
+    is_excluded,
+    kind_rules,
+    object_tag_slugs,
+    rule_objects,
+    visible_rules,
+    with_shared_trees,
 )
 from .models import NamingRule, NamingSeries
 from .naming import follows, free_reservations, number_in_name, render_name, reserve, suggest

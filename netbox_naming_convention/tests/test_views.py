@@ -7,10 +7,9 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core.models import ObjectChange, ObjectType
 from dcim.choices import DeviceStatusChoices
 from dcim.models import Device
-
-from core.models import ObjectChange, ObjectType
 from extras.models import Tag
 from netbox.search.backends import search_backend
 from users.models import ObjectPermission

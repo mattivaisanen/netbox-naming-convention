@@ -17,7 +17,13 @@ from utilities.exceptions import AbortRequest
 from utilities.request import copy_safe_request
 
 from ..models import (
-    EnforcementChoices, NameMatchChoices, NamingRule, NamingSeries, NumberScopeChoices, NumberSourceChoices, ReservedName,
+    EnforcementChoices,
+    NameMatchChoices,
+    NamingRule,
+    NamingSeries,
+    NumberScopeChoices,
+    NumberSourceChoices,
+    ReservedName,
 )
 from ..naming import follows, reserve, suggest
 from .utils import NetBoxData

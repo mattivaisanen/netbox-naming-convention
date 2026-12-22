@@ -38,7 +38,14 @@ from .kinds import prepare
 from .matching import find_rule, related_object
 from .models import AssignedName, NamingSeries, NumberSourceChoices, ReservedName
 from .numbering import (
-    MATCHES, NumberError, is_skipped, name_regex, next_number, number_from_ip, read_number, series_key,
+    MATCHES,
+    NumberError,
+    is_skipped,
+    name_regex,
+    next_number,
+    number_from_ip,
+    read_number,
+    series_key,
     used_numbers,
 )
 from .template import NUMBER, TemplateError, filter_name
