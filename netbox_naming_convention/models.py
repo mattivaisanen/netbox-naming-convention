@@ -86,7 +86,7 @@ class EnforcementChoices(ChoiceSet):
 
     CHOICES = (
         (OFF, _('Off: only suggest and fill in'), 'gray'),
-        (WARN, _('Warn: flag names that do not fit'), 'yellow'),
+        (WARN, _('Warn: show a warning for names that do not fit'), 'yellow'),
         (REFUSE, _('Refuse: new names must fit'), 'red'),
     )
 
