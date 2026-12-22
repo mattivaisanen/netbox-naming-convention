@@ -62,15 +62,14 @@ you pick.
 ## Enforcement
 
 - *Off*: names are only suggested and filled in.
-- *Warn*: the name is saved, and the web UI then shows a warning when it
-  doesn't follow the rule. Scripts and the REST API save it without a
-  warning.
+- *Warn* (default): any name is saved without a message. Names that don't
+  follow the rule are listed on the rule page and in the naming report.
 - *Refuse*: a new or changed name must follow the rule and may not reuse a
   number. This also covers NetBox's bulk rename, scripts and other plugins.
   Editing anything else on a device with an older name still works.
 
-The rule page and the naming report list names that don't follow, whatever
-the setting.
+The rule page and the naming report list such names whatever the setting, so
+*Off* and *Warn* work the same.
 
 ## Excluding objects
 

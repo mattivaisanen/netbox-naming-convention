@@ -18,8 +18,8 @@ number.
 - **Shows the name on the form** before you save, and lets you type your own.
 - **Keeps running numbers** per series, or reads the number from the primary IP.
 - **Never renames on its own**: when a device moves, it suggests a new name.
-- **Checks names**: per rule, a name that doesn't fit is ignored, gives a
-  warning or is refused.
+- **Checks names**: names that don't fit a rule are listed in a report, or
+  refused if the rule says so.
 - **Reports** which names don't follow their rule, and renames the ones you pick.
 - **Reserves names** ahead of time, for labels or an order.
 - **Leaves out** objects you tag as excluded.

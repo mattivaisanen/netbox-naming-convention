@@ -194,10 +194,7 @@ generic foreign key and is deleted with it (post_delete).
    NetBox's 200 characters), which NetBox's `to_objectchange()` writes into
    the change log entry. **post_save** then records the name in
    `AssignedName` (device, name, rule, how).
-5. *Warn*: `_warn_misfit()` adds a message to the page once the save is
-   committed, at most `WARNINGS_SHOWN` per request. API requests and scripts
-   get none.
-6. Edit form: when the posted name equals `_naming_suggested` (put there by
+5. Edit form: when the posted name equals `_naming_suggested` (put there by
    *Suggest again*) and still equals the rule's suggestion, post_clean
    records it as `suggested` in `AssignedName`, and pre_save adds "Name
    suggested by naming rule ..." to the change log message (the view sets
@@ -250,7 +247,7 @@ input, so the script builds its buttons and note again on
   a name that follows its rule starts locked like on add (the pencil unlocks
   it). When the suggestion differs from the name, a *Suggest again* button
   puts it in the field and adds `_naming_suggested=<name>` (see "Saving a
-  device", step 6).
+  device", step 5).
 
 The script is left out when there are no enabled rules. The setting
 `device_form` turns it off.

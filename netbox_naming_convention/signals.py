@@ -15,8 +15,6 @@ see kinds.py). "Device" below stands for any of them.
   The change log entry's message says the name came from the rule. A name
   that didn't go through validation (NetBox's bulk rename, scripts, plugins
   that write in bulk) is checked here against a rule that refuses names.
-  In the web UI, a name that doesn't fit a rule that warns gives a message
-  once it is saved.
 - post_save: remembers which names a rule gave (AssignedName), for
   change requests and keeping a number, and uses up a reservation of the name
   (ReservedName). post_delete forgets the names a rule gave.
@@ -34,7 +32,6 @@ edit (the device form's "Suggest again" button).
 """
 import logging
 
-from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count
@@ -43,18 +40,14 @@ from django.utils.translation import gettext as _
 
 from netbox.context import current_request
 from netbox.signals import post_clean
-from utilities.api import is_api_request
 from utilities.exceptions import AbortRequest
 
 from . import integrations, naming
 from .kinds import KINDS, kind_of
-from .matching import find_rule, forget_rules, rule_label
+from .matching import find_rule, forget_rules
 from .models import AssignedHowChoices, AssignedName, EnforcementChoices, NamingRule, ReservedName
 
 logger = logging.getLogger('netbox_naming_convention')
-
-#: Most names warned about one by one in a request.
-WARNINGS_SHOWN = 5
 
 
 def _stored_name(obj):
@@ -163,7 +156,6 @@ def name_on_save(sender, instance, raw=False, update_fields=None, **kwargs):
         if instance._state.adding or instance.name != _stored_name(instance):
             _refuse_unchecked(instance)
             naming.remember(instance)
-            _warn_misfit(instance)
         suggested_by = getattr(instance, '_naming_suggested_by', None)
         if suggested_by is not None:
             instance._naming_suggested_by = None
@@ -211,33 +203,6 @@ def _refuse_unchecked(instance):
     error = naming.check_typed_name(instance, rule)
     if error:
         raise AbortRequest(error)
-
-
-def _warn_misfit(instance):
-    """
-    A name that doesn't fit a rule set to warn: tell the person who saved it
-    in the web UI. Sent on commit, so a save that fails gives no warning.
-    Scripts and the REST API have no page to show it on.
-    """
-    request = current_request.get()
-    if not hasattr(request, '_messages') or is_api_request(request):
-        return
-    rule = find_rule(instance)
-    if rule is None or rule.enforcement != EnforcementChoices.WARN or naming.follows(instance, rule)[1]:
-        return
-    text = _('The name {name} does not follow its naming rule: {rule}.').format(
-        name=instance.name, rule=rule_label(rule, request.user),
-    )
-
-    def show():
-        # A bulk edit or import of many objects: a few examples, then one pointer to the report.
-        request._naming_warned = count = getattr(request, '_naming_warned', 0) + 1
-        if count <= WARNINGS_SHOWN:
-            messages.warning(request, text)
-        elif count == WARNINGS_SHOWN + 1:
-            messages.warning(request, _('More names do not follow their rules. The Naming Report lists them.'))
-
-    transaction.on_commit(show)
 
 
 def record_on_save(sender, instance, raw=False, update_fields=None, **kwargs):

@@ -10,8 +10,6 @@ the global search.
 New:
 
 - Naming rules are in NetBox's global search.
-- *Warn* shows a warning in the web UI after saving a name that does not
-  follow its rule.
 - `suggest/` and `reserve/` are in the API schema.
 - A wrong type in the plugin's settings gives a warning in `manage.py`
   commands.
@@ -26,6 +24,8 @@ Changed:
 - *Rename selected* is shown only to users who may both add and change that
   kind of object, which NetBox's import needs.
 - The report and rule pages are several times faster with many objects.
+- The *Warn* setting is described as what it does: names that do not fit are
+  listed on the rule page and in the naming report.
 - Python 3.12 or later, as NetBox 4.7 needs.
 
 Fixed:

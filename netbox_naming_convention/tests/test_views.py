@@ -1,7 +1,6 @@
 """Web pages: rules, the device form helper, CSV import."""
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.messages import get_messages
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -125,18 +124,6 @@ class ViewTests(NetBoxData, TestCase):
         })
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Device.objects.filter(name='my-switch').exists())
-
-    def test_warning_for_a_name_that_does_not_fit(self):
-        form = {'site': self.elmton.pk, 'role': self.access.pk, 'device_type': self.x100.pk, 'rack': self.ab8.pk,
-                'status': DeviceStatusChoices.STATUS_ACTIVE}
-        for enforcement, name, warned in (
-            ('warn', 'my-switch', True), ('warn', 'EXELSWI005_AB8', False), ('off', 'other-switch', False),
-        ):
-            NamingRule.objects.update(enforcement=enforcement)
-            with self.captureOnCommitCallbacks(execute=True):
-                response = self.client.post(reverse('dcim:device_add'), {**form, 'name': name})
-            shown = [str(message) for message in get_messages(response.wsgi_request)]
-            self.assertEqual(any('does not follow its naming rule' in text for text in shown), warned, (name, shown))
 
     def test_csv_import_without_names(self):
         csv = 'site,role,device_type,manufacturer,rack,status\n' + '\n'.join(
