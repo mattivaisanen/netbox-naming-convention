@@ -195,7 +195,7 @@ def next_number(used, *, first, last, skip=(), fill_gaps=False, high_water=0, re
         number = _past_skipped(max([first - 1, high_water, *used]) + 1, skip)
         if number <= last:
             return number
-    raise NumberError(f'No free numbers left ({first} to {last}).')
+    raise NumberError(f'There are no free numbers from {first} to {last}.')
 
 
 #: A mask such as *.*.*.N or 10.*.N.*: one N, the other octets * or a number.
@@ -210,11 +210,11 @@ def parse_ip_pattern(pattern):
     """
     pattern = (pattern or '').strip()
     if not pattern:
-        raise NumberError('The rule reads its number from the IP but has no IP pattern.')
+        raise NumberError('The rule uses the number from the IP address but has no IP pattern.')
     if _MASK.match(pattern):
         octets = pattern.split('.')
         if sum(1 for o in octets if o.upper() == 'N') != 1:
-            raise NumberError('An IP mask needs exactly one N, such as *.*.*.N.')
+            raise NumberError('An IP mask must contain exactly one N, for example *.*.*.N.')
         parts = []
         for octet in octets:
             if octet == '*':
@@ -229,7 +229,7 @@ def parse_ip_pattern(pattern):
     except re.error as e:
         raise NumberError(f'The IP pattern is not a valid mask or regular expression: {e}.') from None
     if compiled.groups < 1:
-        raise NumberError('The IP pattern needs a group that captures the number, such as \\.([0-9]+)$.')
+        raise NumberError('The IP pattern must have a group for the number, for example \\.([0-9]+)$.')
     return compiled
 
 

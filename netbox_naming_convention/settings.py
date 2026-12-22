@@ -21,7 +21,7 @@ def check_settings(app_configs, **kwargs):
         problems.append(Warning('device_form must be True or False.', id=f'{PLUGIN}.W001'))
     if not isinstance(get_setting('exclude_tag'), (str, type(None))):
         problems.append(Warning(
-            'exclude_tag must be the slug of a tag, or None. No object is excluded until it is corrected.',
+            'exclude_tag must be the slug of a tag, or None. Until it is corrected, no objects are excluded.',
             id=f'{PLUGIN}.W002',
         ))
     return problems

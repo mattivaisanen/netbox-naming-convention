@@ -219,14 +219,14 @@ def rename_plan(kind, objects, rule=None):
             continue
         own = find_rule(obj, rules, tag_slugs=slugs)
         if own is None:
-            skipped.append((obj, _('No rule names this {kind}.').format(kind=kind.label.lower())))
+            skipped.append((obj, _('No rule applies to this {kind}.').format(kind=kind.label.lower())))
             continue
         if rule is not None and own != rule:
-            skipped.append((obj, _('Another rule names this {kind}.').format(kind=kind.label.lower())))
+            skipped.append((obj, _('Another rule applies to this {kind}.').format(kind=kind.label.lower())))
             continue
         hint = suggest(obj, own, taken=taken)
         if not hint.ready:
-            reason = hint.error or _('Waiting for: {missing}').format(missing=', '.join(hint.missing))
+            reason = hint.error or _('Missing values: {missing}').format(missing=', '.join(hint.missing))
             skipped.append((obj, reason))
             continue
         if hint.name == obj.name:
@@ -348,9 +348,9 @@ class NamingRuleReserveView(ConditionalLoginRequiredMixin, View):
                     user=request.user,
                 )
             except PermissionsViolation:
-                error = _('Your permission to reserve names does not cover these names.')
+                error = _('You do not have permission to reserve these names.')
             if error is None:
-                messages.success(request, _('Reserved {names}.').format(names=', '.join(map(str, reservations))))
+                messages.success(request, _('Reserved names: {names}.').format(names=', '.join(map(str, reservations))))
                 return redirect(rule.get_absolute_url())
             form.add_error(None, error)
         return render(request, self.template_name, {'rule': rule, 'form': form})
@@ -363,5 +363,5 @@ class NamingRuleUnreserveView(ConditionalLoginRequiredMixin, View):
         rule = get_object_or_404(NamingRule.objects.restrict(request.user, 'view'), pk=pk)
         pks = [value for value in request.POST.getlist('pk') if value.isdecimal()]
         deleted = free_reservations(rule.reserved_names.restrict(request.user, 'delete').filter(pk__in=pks))
-        messages.success(request, _('Freed {n} reserved names.').format(n=deleted))
+        messages.success(request, _('Released reserved names: {n}.').format(n=deleted))
         return redirect(rule.get_absolute_url())

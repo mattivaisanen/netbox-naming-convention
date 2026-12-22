@@ -3,7 +3,7 @@
 <div class="alert {% if assigned or fits %}alert-info border{% else %}alert-warning{% endif %}" role="alert">
   <i class="mdi mdi-format-letter-case"></i>
   {% if assigned.how == 'auto' %}
-    {% blocktrans %}The name <strong>{{ name }}</strong> was filled in by the naming rule "{{ rule }}".{% endblocktrans %}
+    {% blocktrans %}The name <strong>{{ name }}</strong> was set by the naming rule "{{ rule }}".{% endblocktrans %}
   {% elif assigned %}
     {% blocktrans %}The name <strong>{{ name }}</strong> was suggested by the naming rule "{{ rule }}".{% endblocktrans %}
   {% elif fits %}

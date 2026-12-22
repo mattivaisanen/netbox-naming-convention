@@ -127,29 +127,34 @@ class SuggestSerializer(serializers.Serializer):
 
 class SuggestedRuleSerializer(serializers.Serializer):
     id = serializers.IntegerField()
-    name = serializers.CharField(allow_null=True, help_text='Null when you may not view the rule.')
+    name = serializers.CharField(allow_null=True, help_text='Null if you do not have permission to view the rule.')
     enforcement = serializers.ChoiceField(choices=EnforcementChoices)
 
 
 class SuggestionSerializer(serializers.Serializer):
     """The answer of suggest/, for the API schema (see naming.Suggestion)."""
     rule = SuggestedRuleSerializer(allow_null=True)
-    name = serializers.CharField(allow_null=True, help_text='The suggested name, once nothing is missing.')
+    name = serializers.CharField(allow_null=True, help_text=(
+        'The suggested name. It is available when all required values are set.'
+    ))
     number = serializers.IntegerField(allow_null=True)
     series = serializers.CharField(allow_null=True)
-    missing = serializers.ListField(child=serializers.CharField(), help_text='Values the name still waits for.')
+    missing = serializers.ListField(child=serializers.CharField(), help_text='Values that are still needed for '
+                                                                             'the name.')
     error = serializers.CharField(allow_null=True)
     ready = serializers.BooleanField()
-    kept_number = serializers.BooleanField(help_text='An existing object keeps the number it has.')
+    kept_number = serializers.BooleanField(help_text='An existing object keeps its current number.')
     pattern = serializers.CharField(allow_null=True, help_text='The name with ### for the number.')
-    current = serializers.CharField(allow_null=True, help_text='The name the object has now.')
-    excluded = serializers.CharField(allow_null=True, help_text='The exclusion tag, when the object has it.')
+    current = serializers.CharField(allow_null=True, help_text='The current name of the object.')
+    excluded = serializers.CharField(allow_null=True, help_text='The exclusion tag, if the object has it.')
 
 
 class ReserveSerializer(SuggestSerializer):
     """What to reserve: the values the names are built from (as for suggest), how many, and for how long."""
     rule = serializers.IntegerField(
-        required=False, allow_null=True, help_text='The rule to reserve from. Default: the rule that matches.',
+        required=False, allow_null=True, help_text=(
+            'The rule to reserve names from. By default, the rule that matches is used.'
+        ),
     )
     count = serializers.IntegerField(required=False, default=1, min_value=1, max_value=RESERVE_LIMIT)
     expires = serializers.DateField(required=False, allow_null=True)

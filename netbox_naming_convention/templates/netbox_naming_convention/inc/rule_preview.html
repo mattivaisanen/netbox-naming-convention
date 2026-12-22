@@ -4,7 +4,7 @@
   <div class="text-danger">{% for error in errors %}<div>{{ error }}</div>{% endfor %}</div>
 {% else %}
   <div class="mb-2">
-    <span class="text-secondary">{% trans "Names look like" %}:</span>
+    <span class="text-secondary">{% trans "Example names" %}:</span>
     <span class="font-monospace">{% for text, missing in pattern %}{% if missing %}<span class="text-secondary fst-italic">[{{ text }}]</span>{% else %}{{ text }}{% endif %}{% endfor %}</span>
   </div>
   {% if tried %}
@@ -27,11 +27,11 @@
       {% endfor %}
       </tbody>
     </table>
-    {% if more %}<div class="form-text">{% blocktrans with n=rows|length kinds=kind.label_plural %}The first {{ n }} {{ kinds }} of this rule.{% endblocktrans %}</div>{% endif %}
+    {% if more %}<div class="form-text">{% blocktrans with n=rows|length kinds=kind.label_plural %}The first {{ n }} {{ kinds }} that match this rule.{% endblocktrans %}</div>{% endif %}
   {% elif needs_kind %}
-    <div class="text-secondary">{% trans "Pick a role or device type to see the devices of this rule, or a device above to try the template on it." %}</div>
+    <div class="text-secondary">{% trans "Select a role or device type to see the devices that match this rule. To test the template with a specific device, select it above." %}</div>
   {% else %}
-    <div class="text-secondary">{% blocktrans with kinds=kind.label_plural %}No {{ kinds }} match this rule yet. Pick one above to try the template on it.{% endblocktrans %}</div>
+    <div class="text-secondary">{% blocktrans with kinds=kind.label_plural %}No {{ kinds }} match this rule yet. To test the template, select one above.{% endblocktrans %}</div>
   {% endif %}
-  <div class="form-text">{% trans "Nothing is saved or renamed here." %}</div>
+  <div class="form-text">{% trans "This is only a preview. No names are saved or changed." %}</div>
 {% endif %}

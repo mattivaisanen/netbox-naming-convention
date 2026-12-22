@@ -10,7 +10,7 @@ it says otherwise.
 and racks, one `Kind` each: the rule's condition fields and where each is
 read on the object (`Condition.path`, `tree` for nested objects), which
 conditions a rule needs (devices: role or device type), the template roots
-and the object's own values, the *Wait for* choices and default, the status
+and the object's own values, the *Required values* choices and default, the status
 choices, whether the number can come from a primary IP, whether NetBox
 requires a name, the longest name, and the url names of the forms and the
 CSV import. `NamingRule.object_type` picks one (`rule.kind`). The rest of
@@ -34,7 +34,7 @@ that, the lock would drop the moment the empty form found no rule.
 
 ## Modules
 
-| Module | Does |
+| Module | Description |
 | --- | --- |
 | `kinds.py` | Devices, virtual machines and racks: what differs between them (see above). |
 | `template.py` | Parses a template into text, value and number parts; renders it for an object; lists missing values. Unknown values and filters are refused when a rule is saved. No database. |
@@ -46,7 +46,7 @@ that, the lock would drop the moment the empty form found no rule.
 | `api/patches.py` | The wrapped NetBox serializers (see below). |
 | `template_content.py`, `templates/.../inc/name_form.html` | The name field script on the add and edit forms, and the note on netbox-change-approval's change request page. |
 | `reference.py`, `views.TemplateReferenceView` | The template reference page linked from the rule form. Tests check it lists every value root and filter of `template.py`. |
-| `forms.py` | The rule form. `object_type` and `number_source` are `HTMXSelect`s: changing them draws the form again with only the conditions, *Wait for* values and number fields that apply (like NetBox's rack form does for rack types). |
+| `forms.py` | The rule form. `object_type` and `number_source` are `HTMXSelect`s: changing them draws the form again with only the conditions, *Required values* values and number fields that apply (like NetBox's rack form does for rack types). |
 | `report.py`, `views.NamingReportView` | The naming report (see below). |
 | `search.py` | Rules in NetBox's global search. |
 | `settings.py` | Reads the settings, and checks their types with Django's system checks. |
@@ -258,7 +258,7 @@ makes the server turn down names that don't follow it.
 
 ## The rule form preview
 
-The *Try on* field uses `forms.PreviewObjectSelect`, NetBox's
+The *Test with* field uses `forms.PreviewObjectSelect`, NetBox's
 `APISelect` with the preview below it
 (`templates/.../inc/preview_object.html`); its queryset follows the object
 type. The preview `hx-post`s the whole
@@ -318,10 +318,10 @@ like `NamingSeries` (reserving must not wait for approval), with a
 `BaseViewSet` work on it. `_pick()` adds the numbers of the series' active
 reservations to the used ones, except a reservation of the object's own
 name, so the object a name was reserved for can take it (also under
-*Refuse*, where `check_typed_name()` says a number is reserved). post_save
+*Require*, where `check_typed_name()` says a number is reserved). post_save
 deletes a reservation of the saved object's name. Expired reservations are
 ignored when numbers are picked and deleted when their series reserves
-again. Reserving ignores the rule's *Wait for* fields (`render_name(waits=False)`):
+again. Reserving ignores the rule's *Required values* fields (`render_name(waits=False)`):
 the objects don't exist yet, only the template's values count.
 
 ## REST API: the wrapped serializers

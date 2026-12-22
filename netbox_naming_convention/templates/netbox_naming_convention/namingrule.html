@@ -10,13 +10,13 @@
       <h2 class="card-header">{% trans "Naming Rule" %}</h2>
       <table class="table table-hover attr-table">
         <tr><th scope="row">{% trans "Name" %}</th><td>{{ object.name }}</td></tr>
-        <tr><th scope="row">{% trans "Names" %}</th><td>{% badge object.get_object_type_display bg_color=object.get_object_type_color %}</td></tr>
+        <tr><th scope="row">{% trans "Applies to" %}</th><td>{% badge object.get_object_type_display bg_color=object.get_object_type_color %}</td></tr>
         <tr><th scope="row">{% trans "Enabled" %}</th><td>{% checkmark object.enabled %}</td></tr>
         <tr><th scope="row">{% trans "Priority" %}</th><td>{{ object.priority }}</td></tr>
         <tr><th scope="row">{% trans "Template" %}</th><td class="font-monospace">{{ object.template }}</td></tr>
         <tr><th scope="row">{% trans "Filters for the whole name" %}</th><td class="font-monospace">{{ object.name_filters|placeholder }}</td></tr>
         <tr><th scope="row">{% trans "Name match" %}</th><td>{% badge object.get_name_match_display bg_color=object.get_name_match_color %}</td></tr>
-        <tr><th scope="row">{% trans "Wait for" %}</th><td>{% for value in object.required_values %}{{ value }}{% if not forloop.last %}, {% endif %}{% empty %}{{ ''|placeholder }}{% endfor %}</td></tr>
+        <tr><th scope="row">{% trans "Required values" %}</th><td>{% for value in object.required_values %}{{ value }}{% if not forloop.last %}, {% endif %}{% empty %}{{ ''|placeholder }}{% endfor %}</td></tr>
         <tr><th scope="row">{% trans "Enforcement" %}</th><td>{% badge object.get_enforcement_display bg_color=object.get_enforcement_color %}</td></tr>
         <tr><th scope="row">{% trans "Description" %}</th><td>{{ object.description|placeholder }}</td></tr>
       </table>
@@ -49,8 +49,8 @@
         <tr><th scope="row">{% trans "Digits" %}</th><td>{{ object.number_digits }}</td></tr>
         {% endif %}
         <tr><th scope="row">{% trans "Range" %}</th><td>{{ object.first_text }} &ndash; {{ object.last_text }}</td></tr>
-        <tr><th scope="row">{% trans "Never handed out" %}</th><td>{{ object.skip_numbers|placeholder }}</td></tr>
-        <tr><th scope="row">{% trans "Fill gaps" %}</th><td>{% checkmark object.fill_gaps %}</td></tr>
+        <tr><th scope="row">{% trans "Excluded numbers" %}</th><td>{{ object.skip_numbers|placeholder }}</td></tr>
+        <tr><th scope="row">{% trans "Reuse free numbers" %}</th><td>{% checkmark object.fill_gaps %}</td></tr>
         <tr><th scope="row">{% trans "Number scope" %}</th><td>{{ object.get_number_scope_display }}</td></tr>
         <tr><th scope="row">{% trans "Member suffix" %}</th><td class="font-monospace">{{ object.member_suffix|placeholder }}</td></tr>
       </table>
@@ -59,37 +59,37 @@
       <h2 class="card-header">{% trans "Series" %} <span class="badge text-bg-secondary ms-1">{{ object_count }}</span></h2>
       {% if series %}
       <table class="table table-hover">
-        <thead><tr><th>{% trans "Series" %}</th><th>{{ kind.label_plural|capfirst }}</th><th>{% trans "Highest" %}</th><th>{% trans "Next name" %}</th></tr></thead>
+        <thead><tr><th>{% trans "Series" %}</th><th>{{ kind.label_plural|capfirst }}</th><th>{% trans "Highest number" %}</th><th>{% trans "Next name" %}</th></tr></thead>
         <tbody>
         {% for s in series %}
           <tr>
             <td class="font-monospace">{{ s.prefix }}{% if object.number_scope == 'name' %}#{{ s.suffix }}{% endif %}</td>
             <td>{{ s.count }}</td>
-            <td>{{ s.highest_text|placeholder }}{% if s.high_water and s.high_water > s.highest|default:0 %} <span class="text-secondary">({% blocktrans with n=s.high_water %}{{ n }} handed out before{% endblocktrans %})</span>{% endif %}</td>
+            <td>{{ s.highest_text|placeholder }}{% if s.high_water and s.high_water > s.highest|default:0 %} <span class="text-secondary">({% blocktrans with n=s.high_water %}{{ n }} used before{% endblocktrans %})</span>{% endif %}</td>
             <td class="font-monospace">{{ s.next|placeholder }}</td>
           </tr>
         {% endfor %}
         </tbody>
       </table>
       {% else %}
-      <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}No {{ kinds }} follow this rule yet.{% endblocktrans %}</div>
+      <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}No {{ kinds }} have names from this rule yet.{% endblocktrans %}</div>
       {% endif %}
       {% if truncated %}<div class="card-footer text-secondary">{% blocktrans with kinds=kind.label_plural %}Only the first 2000 {{ kinds }} are counted.{% endblocktrans %}</div>{% endif %}
     </div>
     <div class="card">
-      <h2 class="card-header">{% trans "Not Following This Rule" %} <span class="badge text-bg-secondary ms-1">{{ drifted_count }}</span></h2>
+      <h2 class="card-header">{% trans "Names That Do Not Follow This Rule" %} <span class="badge text-bg-secondary ms-1">{{ drifted_count }}</span></h2>
       {% if drifted_count %}
         <form action="{% url 'plugins:netbox_naming_convention:namingrule_rename' pk=object.pk %}" method="post">
           {% csrf_token %}
           {% render_table drifted_table 'inc/table.html' %}
           {% if can_rename %}
           <div class="card-footer text-end">
-            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename Selected to the Suggested Names" %}</button>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename Selected to Suggested Names" %}</button>
           </div>
           {% endif %}
         </form>
       {% else %}
-        <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}All {{ kinds }} of this rule follow it.{% endblocktrans %}</div>
+        <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}All {{ kinds }} that match this rule have correct names.{% endblocktrans %}</div>
       {% endif %}
     </div>
     {% if object.number_source != 'ip' %}
@@ -121,12 +121,12 @@
         </table>
         {% if can_unreserve %}
         <div class="card-footer text-end">
-          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="mdi mdi-close"></i> {% trans "Free Selected" %}</button>
+          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="mdi mdi-close"></i> {% trans "Release Selected" %}</button>
         </div>
         {% endif %}
       </form>
       {% else %}
-      <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}Reserve names for {{ kinds }} that don't exist in NetBox yet, for labels or an order. A reserved number is not given to anyone else; saving an object with the name uses it up.{% endblocktrans %}</div>
+      <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}Reserve names for {{ kinds }} that are not in NetBox yet, for example to print labels or place an order. A reserved number is not used for other objects. When an object is saved with a reserved name, the reservation is removed.{% endblocktrans %}</div>
       {% endif %}
     </div>
     {% endif %}

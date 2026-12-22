@@ -54,7 +54,7 @@ def _row(obj, hint):
     if hint.error:
         note = hint.error
     elif hint.missing:
-        note = _('Waiting for: {missing}').format(missing=', '.join(hint.missing))
+        note = _('Missing values: {missing}').format(missing=', '.join(hint.missing))
     elif hint.name == obj.name:
         note = _('Unchanged')
     else:
@@ -66,11 +66,13 @@ def _tried(obj, rule, user):
     """The preview for the object picked on the form: its name, and whether this rule names it."""
     kind = rule.kind.label.lower()
     if is_excluded(obj):
-        why = _('This {kind} has the tag {tag}, so no rule names it; this is the name the template gives it.').format(
+        why = _('This {kind} has the tag {tag}, so no rule applies to it. This is the name that the template '
+                'would give.').format(
             kind=kind, tag=exclude_tag(),
         )
     elif not rule_matches(rule, obj):
-        why = _('This {kind} doesn\'t match the rule\'s conditions; this is the name the template gives it.').format(
+        why = _('This {kind} does not match the conditions of the rule. This is the name that the template '
+                'would give.').format(
             kind=kind,
         )
     else:
@@ -79,7 +81,8 @@ def _tried(obj, rule, user):
         if first is rule:
             why = None
         else:
-            why = _('The rule "{rule}" names this {kind} first.').format(rule=rule_label(first, user), kind=kind)
+            why = _('The rule "{rule}" is used for this {kind} because it is checked '
+                    'first.').format(rule=rule_label(first, user), kind=kind)
     return {**_row(obj, suggest(obj, rule)), 'why': why}
 
 
@@ -89,7 +92,7 @@ def preview(form, user, obj=None):
     validated). `obj` is the object picked in "Try on", of the rule's kind.
     """
     if not form.data.get('template'):
-        return {'errors': [_('Type a template to see the names it gives.')]}
+        return {'errors': [_('Enter a template to see the names that it gives.')]}
     errors = [error for name in NAME_FIELDS for error in form.errors.get(name, [])]
     if errors:
         return {'errors': errors}

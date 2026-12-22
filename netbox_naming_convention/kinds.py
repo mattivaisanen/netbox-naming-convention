@@ -108,11 +108,12 @@ class Kind:
         for name, chosen in values.items():
             if chosen and name not in self.condition_fields:
                 label = NamingRule._meta.get_field(name).verbose_name
-                errors[name] = _('{kinds} have no {field}.').format(
+                errors[name] = _('{kinds} do not have the field {field}.').format(
                     kinds=str(self.label_plural).capitalize(), field=label,
                 )
         if self.required_conditions and not any(values.get(name) for name in self.required_conditions):
-            errors[self.required_conditions[0]] = _('A device rule needs at least one role or device type.')
+            errors[self.required_conditions[0]] = _('A rule for devices must have at least one role or device '
+                                                    'type.')
         return errors
 
 

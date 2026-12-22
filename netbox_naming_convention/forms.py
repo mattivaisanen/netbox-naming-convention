@@ -64,7 +64,7 @@ class NamingRuleForm(FoldedFormMixin, NetBoxModelForm):
     platforms = _many(_('Platforms'), Platform)
     statuses = forms.MultipleChoiceField(label=_('Statuses'), required=False)
     required_values = forms.MultipleChoiceField(
-        label=_('Wait for'), required=False, help_text=NamingRule._meta.get_field('required_values').help_text,
+        label=_('Required values'), required=False, help_text=NamingRule._meta.get_field('required_values').help_text,
     )
     match_tags = DynamicModelMultipleChoiceField(
         label=_('Tags'), queryset=Tag.objects.all(), required=False, help_text=_('Tags the object must have.'),
@@ -73,7 +73,7 @@ class NamingRuleForm(FoldedFormMixin, NetBoxModelForm):
     comments = CommentField()
     # Not saved: only for the preview. Its queryset follows the object type.
     preview_object = DynamicModelChoiceField(
-        label=_('Try on'), queryset=DEVICE.model.objects.all(), required=False, widget=PreviewObjectSelect,
+        label=_('Test with'), queryset=DEVICE.model.objects.all(), required=False, widget=PreviewObjectSelect,
     )
 
     class Meta:
@@ -116,14 +116,14 @@ class NamingRuleForm(FoldedFormMixin, NetBoxModelForm):
         )
         preview = self.fields['preview_object']
         preview.queryset = kind.model.objects.all()
-        preview.label = _('Try on {kind}').format(kind=kind.label.lower())
+        preview.label = _('Test with a {kind}').format(kind=kind.label.lower())
         url = reverse('plugins:netbox_naming_convention:namingrule_preview')
         preview.widget.preview_url = f'{url}?rule={self.instance.pk}' if self.instance.pk else url
 
         own = [c.field for c in kind.conditions]
         required = [name for name in own if name in kind.required_conditions]
         if required:
-            kind_fieldset = FieldSet(*required, name=_('Kind of device (one of these is required)'))
+            kind_fieldset = FieldSet(*required, name=_('Type of device (at least one is required)'))
         else:
             kind_fieldset = None
         self.fieldsets = tuple(fieldset for fieldset in (
@@ -134,13 +134,13 @@ class NamingRuleForm(FoldedFormMixin, NetBoxModelForm):
             FieldSet('enforcement', name=_('Enforcement')),
             FoldedFieldSet(
                 *[name for name in own if name not in required], *self.SHARED_CONDITIONS,
-                name=_('More Conditions') if required else _('Conditions'),
+                name=_('Additional Conditions') if required else _('Conditions'),
             ),
             FoldedFieldSet(
                 'name_filters', 'name_match', 'required_values', 'number_first', 'number_last', 'skip_numbers',
                 'fill_gaps', 'number_scope', 'member_suffix', name=_('Name and Number Options'),
             ),
-            FoldedFieldSet('description', 'enabled', 'priority', 'tags', name=_('More About the Rule')),
+            FoldedFieldSet('description', 'enabled', 'priority', 'tags', name=_('Additional Information')),
         ) if fieldset is not None)
 
     def _fit_conditions(self, kind):
@@ -208,7 +208,7 @@ class NamingRuleFilterForm(NetBoxModelFilterSetForm):
         required=False, label=_('Enabled'),
         widget=forms.Select(choices=((None, '---------'), (True, _('Yes')), (False, _('No')))),
     )
-    object_type = forms.MultipleChoiceField(choices=ObjectTypeChoices, required=False, label=_('Names'))
+    object_type = forms.MultipleChoiceField(choices=ObjectTypeChoices, required=False, label=_('Applies to'))
     role_id = DynamicModelMultipleChoiceField(queryset=DeviceRole.objects.all(), required=False, label=_('Role'))
     device_type_id = DynamicModelMultipleChoiceField(
         queryset=DeviceType.objects.all(), required=False, label=_('Device type'),
@@ -225,10 +225,11 @@ class ReserveForm(forms.Form):
     are built from (the site, rack and so on of the objects to come). A value
     the rule's conditions name only one of starts filled in.
     """
-    count = forms.IntegerField(label=_('How many'), min_value=1, max_value=RESERVE_LIMIT, initial=1)
+    count = forms.IntegerField(label=_('Number of names'), min_value=1, max_value=RESERVE_LIMIT, initial=1)
     expires = forms.DateField(
         label=_('Expires'), required=False, widget=DatePicker(),
-        help_text=_('After this day the numbers are free again. Empty: kept until used or removed.'),
+        help_text=_('The numbers can be used again after this day. Leave blank to keep the names reserved '
+                    'until they are used or removed.'),
     )
     description = forms.CharField(label=_('Description'), max_length=200, required=False)
 
