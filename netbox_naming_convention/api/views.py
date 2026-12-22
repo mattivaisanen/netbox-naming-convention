@@ -1,12 +1,13 @@
 from django.utils.translation import gettext as _
 from rest_framework import mixins, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.routers import APIRootView
 from rest_framework.views import APIView
 
 from netbox.api.viewsets import BaseViewSet, NetBoxModelViewSet
+from users.models import Token
 
 from .. import filtersets
 from ..kinds import KINDS
@@ -78,6 +79,17 @@ class SuggestView(APIView):
         return Response(data)
 
 
+class TokenMayWrite(BasePermission):
+    """
+    An API token must be allowed to write. Unlike NetBox's
+    TokenWritePermission, this also lets signed-in browser sessions through.
+    """
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS or not isinstance(request.auth, Token):
+            return True
+        return request.auth.write_enabled
+
+
 class ReserveView(APIView):
     """
     POST the values names are built from (like suggest, plus `count`,
@@ -85,7 +97,7 @@ class ReserveView(APIView):
     reserved. Nobody else gets their numbers until an object is saved with
     the name, the reservation is deleted, or it expires.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, TokenMayWrite]
 
     def get_view_name(self):
         return 'Reserve names'

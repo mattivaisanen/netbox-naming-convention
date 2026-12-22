@@ -316,7 +316,7 @@ take their number from an IP (they have none).
   (see *Reserving names*). Send the values like for `suggest`, plus `count`
   (default 1, at most 100), `expires` (a date), `description` and
   optionally `rule` (an id; by default the rule that matches the values).
-  Returns the reserved names.
+  Returns the reserved names. An API token must be allowed to write.
 - `/api/plugins/naming-convention/reservations/`: the reserved names (list,
   read, delete). Deleting one frees its name.
 - `POST /api/dcim/devices/`, `/api/virtualization/virtual-machines/` and

@@ -1,11 +1,13 @@
 """REST API: devices created without a name, the suggest endpoint, rules."""
+import datetime
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from dcim.models import Device
-
-import datetime
+from dcim.models import Device, Site
+from extras.models import Tag
+from users.models import Token
 
 from ..models import EnforcementChoices, NamingRule, ReservedName
 from .utils import NetBoxData
@@ -44,6 +46,39 @@ class APITests(NetBoxData, TestCase):
         response = self.post(reverse('dcim-api:device-list'), [self.device_data(), self.device_data(rack=self.ra9.pk)])
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual([d['name'] for d in response.json()], ['NLUTSWI001_RA8', 'NLUTSWI002_RA9'])
+
+    def test_rule_disabled_when_last_value_deleted(self):
+        # In a request NetBox takes the value off the rule before deleting it.
+        site = Site.objects.create(name='Site A', slug='site-a')
+        tag = Tag.objects.create(name='Tag A', slug='tag-a')
+        by_site = self.rule(roles=[self.router], sites=[site])
+        by_tag = self.rule(roles=[self.router], match_tags=[tag, self.lab])
+        self.assertEqual(self.client.delete(reverse('dcim-api:site-detail', args=[site.pk])).status_code, 204)
+        self.client.post(reverse('extras:tag_delete', args=[tag.pk]), {'confirm': True})
+        self.assertFalse(Tag.objects.filter(pk=tag.pk).exists())
+        by_site.refresh_from_db()
+        by_tag.refresh_from_db()
+        self.assertFalse(by_site.enabled)
+        self.assertTrue(by_tag.enabled)  # still lists another tag
+        self.client.post(reverse('extras:tag_delete', args=[self.lab.pk]), {'confirm': True})
+        by_tag.refresh_from_db()
+        self.assertFalse(by_tag.enabled)
+
+    def test_reserving_needs_a_token_that_may_write(self):
+        self.client.logout()
+        token = Token.objects.create(user=self.user, write_enabled=False)
+        headers = {'Authorization': f'{token.get_auth_header_prefix()}{token.token}'}
+
+        def reserve():
+            return self.client.post(
+                reverse(RESERVE), self.device_data(), content_type='application/json', headers=headers,
+            ).status_code
+
+        self.assertEqual(reserve(), 403)
+        self.assertFalse(ReservedName.objects.exists())
+        token.write_enabled = True
+        token.save()
+        self.assertEqual(reserve(), 201)
 
     def test_reserved_names_are_skipped_and_used_up(self):
         response = self.post(reverse(RESERVE), self.device_data(count=2, description='order 42'))

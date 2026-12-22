@@ -14,6 +14,7 @@ from extras.models import Tag
 from ipam.models import IPAddress
 from netbox.context_managers import event_tracking
 from utilities.exceptions import AbortRequest
+from utilities.request import copy_safe_request
 
 from ..models import (
     EnforcementChoices, NameMatchChoices, NamingRule, NamingSeries, NumberScopeChoices, NumberSourceChoices, ReservedName,
@@ -338,6 +339,14 @@ class NamingTests(NetBoxData, TestCase):
         Tag.objects.filter(pk__in=[tag.pk, other.pk]).delete()
         self.switches.refresh_from_db()
         self.assertFalse(self.switches.enabled)
+
+    def test_script_request(self):
+        # Scripts and background jobs run with NetBox's copy of the request.
+        request = RequestFactory().post('/')
+        request.id, request.user = uuid.uuid4(), get_user_model().objects.create(username='script')
+        with event_tracking(copy_safe_request(request)):
+            self.assertEqual(self.device(name='typed-name', role=self.router).name, 'typed-name')
+            self.assertEqual(self.device(rack=self.ra8).name, 'NLUTSWI001_RA8')
 
     def test_priority_and_tags(self):
         lab = self.rule(roles=[self.router], sites=[self.utrecht], match_tags=[self.lab], priority=10,
