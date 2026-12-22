@@ -147,6 +147,8 @@ class NamingRuleView(generic.ObjectView):
 class NamingRuleEditView(generic.ObjectEditView):
     queryset = NamingRule.objects.all()
     form = forms.NamingRuleForm
+    template_name = 'netbox_naming_convention/folded_edit.html'
+    htmx_template_name = 'netbox_naming_convention/inc/folded_form.html'
 
 
 @register_model_view(NamingRule, 'delete')

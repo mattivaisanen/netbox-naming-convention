@@ -32,6 +32,10 @@ Changed:
 - Counts on the rule page are badges, and buttons use the same capitals as
   NetBox.
 - Python 3.12 or later, as NetBox 4.7 needs.
+- The rule form shows the needed settings and the preview first. More
+  conditions and options are behind headings that open on click; a heading
+  opens by itself when something in it is set.
+- An empty list of naming rules says what a rule is for.
 
 Fixed:
 

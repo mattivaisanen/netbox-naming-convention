@@ -47,6 +47,17 @@ class ViewTests(NetBoxData, TestCase):
         self.assertContains(page, 'old-switch')  # does not follow the rule
         self.assertEqual(self.client.get(reverse(URL + 'namingrule_add')).status_code, 200)
 
+    def test_folded_settings_open_when_changed(self):
+        """A new rule of any kind starts folded; a section with a changed setting is open."""
+        url = reverse(URL + 'namingrule_add')
+        for query, expected in (
+            ({}, [False, False, False]), ({'object_type': 'rack'}, [False, False, False]),
+            ({'priority': 5}, [False, False, True]),
+        ):
+            with self.subTest(query=query):
+                form = self.client.get(url, query).context['form']
+                self.assertEqual([opened for _fieldset, folded, opened in form.sections if folded], expected)
+
     def test_rule_list_has_no_buttons_without_a_page(self):
         page = self.client.get(reverse(URL + 'namingrule_list'))
         self.assertNotContains(page, 'action="None"')

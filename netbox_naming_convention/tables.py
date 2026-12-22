@@ -25,6 +25,10 @@ class NamingRuleTable(NetBoxTable):
 
     class Meta(NetBoxTable.Meta):
         model = NamingRule
+        empty_text = _(
+            'No naming rules found. '
+            'A naming rule suggests names for new objects and lists the ones that do not fit.'
+        )
         fields = (
             'pk', 'id', 'name', 'enabled', 'priority', 'object_type', 'template', 'name_match', 'roles', 'device_types',
             'sites',
