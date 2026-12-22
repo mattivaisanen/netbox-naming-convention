@@ -61,7 +61,8 @@ def _form_value(key):
     request = current_request.get()
     if request is None or request.method != 'POST':
         return None
-    if request.content_type not in ('application/x-www-form-urlencoded', 'multipart/form-data'):
+    # Scripts and background jobs run with a stand-in request that has no content_type.
+    if getattr(request, 'content_type', None) not in ('application/x-www-form-urlencoded', 'multipart/form-data'):
         return None
     try:
         return request.POST.get(key)
@@ -232,6 +233,7 @@ def note_listing_rules(sender, instance, **kwargs):
     pre_delete of a value rules can list (a site, role, tag, ...): remember
     which enabled rules list it, per condition. Checked in post_delete, once
     the rule's links to it are gone (also when several are deleted at once).
+    In a request NetBox has removed the links by now: see note_removed_values().
     """
     listing = {}
     for name in _CONDITION_MODELS.get(sender, ()):
@@ -241,9 +243,37 @@ def note_listing_rules(sender, instance, **kwargs):
     instance._naming_listing_rules = listing
 
 
+def note_removed_values(sender, instance, action, reverse, model, pk_set, **kwargs):
+    """
+    m2m_changed of a rule's condition: remember on the request which values
+    are taken off which rule. In the web UI and the API, NetBox does this to
+    a value about to be deleted before note_listing_rules() runs. A value a
+    person takes off a rule is noted too, but only a delete in the same
+    request reads the notes.
+    """
+    request = current_request.get()
+    if action != 'pre_remove' or reverse or request is None:
+        return
+    removed = getattr(request, '_naming_removed_values', None)
+    if removed is None:
+        removed = request._naming_removed_values = {}
+    name = _CONDITION_THROUGHS[sender]
+    for pk in pk_set:
+        removed.setdefault((model, pk), {}).setdefault(name, set()).add(instance.pk)
+
+
+def _listing_rules(sender, instance):
+    """Condition name -> pks of the rules that listed the deleted value, from both kinds of notes above."""
+    listing = {name: set(pks) for name, pks in getattr(instance, '_naming_listing_rules', {}).items()}
+    removed = getattr(current_request.get(), '_naming_removed_values', None) or {}
+    for name, pks in removed.pop((sender, instance.pk), {}).items():
+        listing.setdefault(name, set()).update(pks)
+    return listing
+
+
 def disable_emptied_rules(sender, instance, **kwargs):
-    """post_delete: disable the rules whose condition lost its last value (see note_listing_rules())."""
-    for name, pks in (getattr(instance, '_naming_listing_rules', None) or {}).items():
+    """post_delete: disable the rules whose condition lost its last value."""
+    for name, pks in _listing_rules(sender, instance).items():
         emptied = NamingRule.objects.filter(pk__in=pks, enabled=True).annotate(left=Count(name)).filter(left=0)
         for rule in emptied:
             label = NamingRule._meta.get_field(name).verbose_name
@@ -256,6 +286,8 @@ def disable_emptied_rules(sender, instance, **kwargs):
 
 #: Model of each condition's values -> the rule fields that list it.
 _CONDITION_MODELS = {}
+#: Link table of each condition -> the rule field it belongs to.
+_CONDITION_THROUGHS = {}
 
 
 def connect():
@@ -275,7 +307,9 @@ def connect():
     post_delete.connect(forget_rules, sender=NamingRule, dispatch_uid=f'{uid}.post_delete')
     for name in NamingRule.CONDITION_FIELDS:
         through = getattr(NamingRule, name).through
+        _CONDITION_THROUGHS[through] = name
         m2m_changed.connect(forget_rules, sender=through, dispatch_uid=f'{uid}.{name}')
+        m2m_changed.connect(note_removed_values, sender=through, dispatch_uid=f'{uid}.{name}.removed')
         model = NamingRule._meta.get_field(name).related_model
         _CONDITION_MODELS.setdefault(model, []).append(name)
     for model in _CONDITION_MODELS:

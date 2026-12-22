@@ -7,6 +7,20 @@ Removed:
 - The *Naming* card on device, virtual machine and rack pages. The rule
   page and the *Naming report* still show which names follow their rules.
 
+Changed:
+
+- Reserving names through the REST API needs a token that is allowed to
+  write, like every other change through the API.
+
+Fixed:
+
+- Custom scripts and background imports stopped with an error when they
+  saved a named device, virtual machine or rack.
+- A rule is now also disabled when the last value of one of its conditions
+  is deleted in the web UI or through the REST API. Before, the rule stayed
+  enabled and matched more than intended. Rules already in that state are not
+  changed: check that your enabled rules still have the conditions you expect.
+
 ## 0.5.2 (2026-11-21)
 
 New:
