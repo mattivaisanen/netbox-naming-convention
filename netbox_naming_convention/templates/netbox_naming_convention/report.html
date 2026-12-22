@@ -73,10 +73,10 @@
             {# Sent to NetBox's bulk edit page, which asks before it adds the tag. #}
             <input type="hidden" name="add_tags" value="{{ exclude_tag_obj.pk }}">
             <input type="hidden" name="return_url" value="{{ report_url }}">
-            <button type="submit" formaction="{{ exclude_url }}" class="btn btn-sm btn-outline-secondary"><i class="mdi mdi-tag-off-outline"></i> {% trans "Exclude selected from naming" %}</button>
+            <button type="submit" formaction="{{ exclude_url }}" class="btn btn-sm btn-outline-secondary"><i class="mdi mdi-tag-off-outline"></i> {% trans "Exclude Selected from Naming" %}</button>
             {% endif %}
             {% if can_rename %}
-            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename selected to the suggested names" %}</button>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename Selected to the Suggested Names" %}</button>
             {% endif %}
           </div>
           {% endif %}

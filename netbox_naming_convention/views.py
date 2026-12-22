@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from extras.models import Tag
+from netbox.object_actions import AddObject, BulkDelete, BulkExport
 from netbox.views import generic
 from utilities.exceptions import PermissionsViolation
 from utilities.views import ConditionalLoginRequiredMixin, get_viewname, register_model_view
@@ -45,6 +46,8 @@ class NamingRuleListView(generic.ObjectListView):
     table = tables.NamingRuleTable
     filterset = filtersets.NamingRuleFilterSet
     filterset_form = forms.NamingRuleFilterForm
+    # Only actions with a page of their own: rules have no import or bulk edit.
+    actions = (AddObject, BulkExport, BulkDelete)
 
 
 def may_rename(user, kind):
@@ -287,7 +290,7 @@ class NamingReportView(ConditionalLoginRequiredMixin, View):
 
 def exclude_context(request, kind, can_change):
     """
-    What the report needs to offer *Exclude selected*: the exclusion tag and
+    What the report needs to offer *Exclude Selected from Naming*: the exclusion tag and
     NetBox's own bulk edit page for the kind. That page shows the objects
     with the tag filled in under *Add tags* and applies it only when the
     user confirms, so NetBox's permissions, the change log and

@@ -85,8 +85,8 @@ machine or rack is left out of every rule:
   from a rule page or the report;
 - the add form unlocks the name as soon as the tag is picked.
 
-On the naming report, tick objects and press *Exclude selected from
-naming*: NetBox's own bulk edit page opens with the tag filled in under
+On the naming report, tick objects and press *Exclude Selected from
+Naming*: NetBox's own bulk edit page opens with the tag filled in under
 *Add tags*, and nothing changes until you apply it there. It needs
 permission to change those objects, and with netbox-change-approval the
 change waits for approval. When the tag doesn't exist yet, the report links
@@ -99,12 +99,12 @@ edit, CSV import and the REST API.
 
 ## Reserving names
 
-*Reserve names* on a rule page takes the next names of the rule before
+*Reserve Names* on a rule page takes the next names of the rule before
 their devices (or virtual machines, racks) exist in NetBox, for labels or an
 order. Pick how many, the values the names are built from (such as the site
 and rack; values the rule's conditions name only one of are filled in), and
 optionally a day the reservation expires and a description. The rule page
-lists the reserved names; *Free selected* gives them back.
+lists the reserved names; *Free Selected* gives them back.
 
 While a name is reserved, nobody else gets its number: not the add form,
 not the API, not a name typed under *Refuse*. Saving an object with the
@@ -136,8 +136,8 @@ rule names, excluded ones and names that follow. It looks at up to 5000
 objects of a kind and lists the first 100 of a group. Only objects you may
 view are counted, and rules you may not view are not named.
 
-On both pages, tick objects and press *Rename selected to the suggested
-names* to see old and new names. Confirming sends them through NetBox's own
+On both pages, tick objects and press *Rename Selected to the Suggested
+Names* to see old and new names. Confirming sends them through NetBox's own
 import, so permissions, the change log and approvals work as for any bulk
 edit. NetBox's import needs permission to **add and change** that kind of
 object, so the button is shown only to users who have both.

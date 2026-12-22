@@ -56,7 +56,7 @@
       </table>
     </div>
     <div class="card">
-      <h2 class="card-header">{% blocktrans with n=object_count kinds=kind.label_plural %}Series ({{ n }} {{ kinds }}){% endblocktrans %}</h2>
+      <h2 class="card-header">{% trans "Series" %} <span class="badge text-bg-secondary ms-1">{{ object_count }}</span></h2>
       {% if series %}
       <table class="table table-hover">
         <thead><tr><th>{% trans "Series" %}</th><th>{{ kind.label_plural|capfirst }}</th><th>{% trans "Highest" %}</th><th>{% trans "Next name" %}</th></tr></thead>
@@ -77,14 +77,14 @@
       {% if truncated %}<div class="card-footer text-secondary">{% blocktrans with kinds=kind.label_plural %}Only the first 2000 {{ kinds }} are counted.{% endblocktrans %}</div>{% endif %}
     </div>
     <div class="card">
-      <h2 class="card-header">{% blocktrans with n=drifted_count %}Not Following This Rule ({{ n }}){% endblocktrans %}</h2>
+      <h2 class="card-header">{% trans "Not Following This Rule" %} <span class="badge text-bg-secondary ms-1">{{ drifted_count }}</span></h2>
       {% if drifted_count %}
         <form action="{% url 'plugins:netbox_naming_convention:namingrule_rename' pk=object.pk %}" method="post">
           {% csrf_token %}
           {% render_table drifted_table 'inc/table.html' %}
           {% if can_rename %}
           <div class="card-footer text-end">
-            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename selected to the suggested names" %}</button>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename Selected to the Suggested Names" %}</button>
           </div>
           {% endif %}
         </form>
@@ -95,10 +95,10 @@
     {% if object.number_source != 'ip' %}
     <div class="card">
       <h2 class="card-header">
-        {% blocktrans with n=reserved|length %}Reserved names ({{ n }}){% endblocktrans %}
+        {% trans "Reserved Names" %} <span class="badge text-bg-secondary ms-1">{{ reserved|length }}</span>
         {% if can_reserve %}
         <div class="card-actions">
-          <a href="{% url 'plugins:netbox_naming_convention:namingrule_reserve' pk=object.pk %}" class="btn btn-ghost-primary btn-sm"><i class="mdi mdi-plus-thick"></i> {% trans "Reserve names" %}</a>
+          <a href="{% url 'plugins:netbox_naming_convention:namingrule_reserve' pk=object.pk %}" class="btn btn-ghost-primary btn-sm"><i class="mdi mdi-plus-thick"></i> {% trans "Reserve Names" %}</a>
         </div>
         {% endif %}
       </h2>
@@ -121,7 +121,7 @@
         </table>
         {% if can_unreserve %}
         <div class="card-footer text-end">
-          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="mdi mdi-close"></i> {% trans "Free selected" %}</button>
+          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="mdi mdi-close"></i> {% trans "Free Selected" %}</button>
         </div>
         {% endif %}
       </form>
