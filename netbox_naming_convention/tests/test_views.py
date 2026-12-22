@@ -84,7 +84,7 @@ class ViewTests(NetBoxData, TestCase):
             'enforcement': 'warn', 'tag_match': 'all',
         })
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'needs at least one role')
+        self.assertContains(response, 'must have at least one role')
         response = self.client.post(reverse(URL + 'namingrule_add'), {
             'name': 'Printers', 'template': 'EXELPRN{n}', 'priority': 100, 'enabled': 'on',
             'roles': [self.printer.pk], 'number_source': 'sequence', 'number_digits': 3, 'number_first': 1,
@@ -327,7 +327,7 @@ class ViewTests(NetBoxData, TestCase):
     def test_exclude_from_the_report(self):
         drifted = self.device(name='old-1', rack=self.ab9)
         url = reverse(URL + 'report')
-        self.assertContains(self.client.get(url), 'Create it')  # the tag doesn't exist yet
+        self.assertContains(self.client.get(url), 'Create tag')  # the tag doesn't exist yet
         excluded = Tag.objects.create(name='Naming excluded', slug='naming-excluded')
         page = self.client.get(url)
         self.assertEqual(page.context['exclude_url'], reverse('dcim:device_bulk_edit'))
@@ -359,7 +359,7 @@ class ViewTests(NetBoxData, TestCase):
             **form, 'name': 'New', 'priority': 200, 'template': 'X{n}', 'preview_object': named.pk,
         })
         self.assertEqual(page.context['tried']['name'], 'X001')
-        self.assertContains(page, 'names this device first')
+        self.assertContains(page, 'is used for this device because')
         # A broken template only shows the error.
         page = self.client.post(url, {**form, 'template': 'SW{nope}'})
         self.assertTrue(page.context['errors'])
@@ -394,7 +394,7 @@ class ViewTests(NetBoxData, TestCase):
         self.switches.template = 'SW{n}'
         self.switches.save()
         response = self.client.post(reverse(URL + 'namingrule_reserve', args=[self.switches.pk]), {'count': 1})
-        self.assertContains(response, 'does not cover these names')
+        self.assertContains(response, 'do not have permission to reserve these names')
         api = reverse('plugins-api:netbox_naming_convention-api:reserve')
         response = self.client.post(api, {'rule': self.switches.pk}, content_type='application/json')
         self.assertEqual(response.status_code, 403)

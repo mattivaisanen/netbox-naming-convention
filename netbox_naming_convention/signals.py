@@ -138,7 +138,7 @@ def _check_on_clean(instance):
 
 
 def _waiting(rule, suggestion):
-    return _('The rule "{rule}" names this {kind} once it has: {missing}.').format(
+    return _('The rule "{rule}" will name this {kind} when these values are set: {missing}.').format(
         rule=rule, kind=rule.kind.label.lower(), missing=', '.join(suggestion.missing),
     )
 
@@ -183,7 +183,8 @@ def name_on_save(sender, instance, raw=False, update_fields=None, **kwargs):
             )
         return
     if provisional and provisional != instance.name:
-        logger.info('%s named %s instead of %s: the number was taken meanwhile.', rule.kind.label, instance.name,
+        logger.info('%s was named %s instead of %s because another object took the '
+                    'number.', rule.kind.label, instance.name,
                     provisional)
     instance._naming_assigned = rule
     _add_changelog_message(instance, _message(rule, AssignedHowChoices.AUTO))
@@ -226,7 +227,7 @@ def release_on_delete(sender, instance, **kwargs):
         with transaction.atomic():
             naming.release(instance)
     except Exception:
-        logger.exception('Could not give back the number of %s', instance)
+        logger.exception('Could not make the number of %s available again', instance)
 
 
 def forget_on_delete(sender, instance, **kwargs):
@@ -284,9 +285,12 @@ def disable_emptied_rules(sender, instance, **kwargs):
             label = NamingRule._meta.get_field(name).verbose_name
             rule.snapshot()
             rule.enabled = False
-            rule._changelog_message = f'Disabled: the last of its {label} ("{instance}") was deleted'[:200]
+            rule._changelog_message = (
+                f'The rule was disabled because the last of its {label} ("{instance}") was deleted'
+            )[:200]
             rule.save()
-            logger.warning('Naming rule "%s" disabled: the last of its %s (%s) was deleted.', rule, label, instance)
+            logger.warning('Naming rule "%s" was disabled because the last of its %s (%s) was '
+                           'deleted.', rule, label, instance)
 
 
 #: Model of each condition's values -> the rule fields that list it.

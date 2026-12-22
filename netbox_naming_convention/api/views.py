@@ -44,7 +44,7 @@ class ReservedNameViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
 
 def _check_perm(user, kind):
     if not (user.has_perm(kind.permission('add')) or user.has_perm(kind.permission('change'))):
-        raise PermissionDenied(_('Suggesting names needs permission to add or change {kinds}.').format(
+        raise PermissionDenied(_('You need permission to add or change {kinds} to get name suggestions.').format(
             kinds=kind.label_plural,
         ))
 
@@ -116,7 +116,7 @@ class ReserveView(APIView):
         values = serializer.validated_data
         user = request.user
         if not user.has_perm('netbox_naming_convention.add_reservedname'):
-            raise PermissionDenied(_('Reserving names needs permission to add reserved names.'))
+            raise PermissionDenied(_('You need permission to add reserved names.'))
         rule = None
         if values.get('rule'):
             rule = NamingRule.objects.restrict(user, 'view').filter(pk=values['rule']).first()
@@ -128,10 +128,10 @@ class ReserveView(APIView):
         obj = object_from_values(user, kind, values)
         rule = rule or find_rule(obj)
         if rule is None:
-            return Response({'detail': _('No rule names this {kind}.').format(kind=kind.label.lower())},
+            return Response({'detail': _('No rule applies to this {kind}.').format(kind=kind.label.lower())},
                             status=status.HTTP_400_BAD_REQUEST)
         if rule.kind is not kind:
-            return Response({'detail': _('The rule "{rule}" names {kinds}.').format(
+            return Response({'detail': _('The rule "{rule}" applies to {kinds}.').format(
                 rule=rule, kinds=rule.kind.label_plural)}, status=status.HTTP_400_BAD_REQUEST)
         try:
             reservations, error = reserve(
@@ -139,7 +139,7 @@ class ReserveView(APIView):
                 user=user,
             )
         except PermissionsViolation:
-            raise PermissionDenied(_('Your permission to reserve names does not cover these names.'))
+            raise PermissionDenied(_('You do not have permission to reserve these names.'))
         if error:
             return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
         data = serializers.ReservedNameSerializer(reservations, many=True, context={'request': request}).data

@@ -15,7 +15,7 @@ from netbox.plugins import PluginConfig
 class NamingConventionConfig(PluginConfig):
     name = 'netbox_naming_convention'
     verbose_name = 'Naming Convention'
-    description = 'Name devices, virtual machines and racks from rules, with running numbers per series.'
+    description = 'Name devices, virtual machines and racks automatically, based on rules and running numbers.'
     version = '0.6.0'
     author = 'Matti'
     base_url = 'naming-convention'

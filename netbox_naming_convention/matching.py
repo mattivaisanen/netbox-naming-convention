@@ -144,7 +144,7 @@ def rule_label(rule, user, name=None):
     """The rule's name (or `name`, when it was kept from earlier) for `user`, blanked when they may not view it."""
     if rule is not None and rule.pk in visible_rules(user):
         return name or str(rule)
-    return _('(not shown)')
+    return _('(hidden)')
 
 
 def related_object(device, name):
@@ -274,7 +274,7 @@ def constraint_errors(constraint, kind=DEVICE):
                     break
                 if _is_private(field.related_model):
                     private = field.related_model._meta.verbose_name_plural
-                    errors.append(f'"{key}": {private} can\'t be used in a condition.')
+                    errors.append(f'"{key}": {private} cannot be used in a condition.')
                     break
                 if not (field.is_relation or step == parts[-1]):
                     errors.append(f'"{key}": "{step}" is a value, not a related object.')

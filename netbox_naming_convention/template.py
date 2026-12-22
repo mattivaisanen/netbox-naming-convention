@@ -121,14 +121,15 @@ def _parse_filter(text):
     if name == 'replace' and len(args) == 1:
         args.append('')
     if len(args) != wanted:
-        raise TemplateError(f'Filter "{name}" takes {wanted} argument(s) ("{name}:..."), got {len(args)}.')
+        raise TemplateError(f'The filter "{name}" requires {wanted} argument(s) ("{name}:..."), but '
+                            f'{len(args)} were entered.')
     if name in ('first', 'last'):
         try:
             count = int(args[0])
         except ValueError:
-            raise TemplateError(f'Filter "{name}" needs a number, such as "{name}:2".') from None
+            raise TemplateError(f'The filter "{name}" requires a number, for example "{name}:2".') from None
         if count < 1:
-            raise TemplateError(f'Filter "{name}" needs a number of at least 1.')
+            raise TemplateError(f'The filter "{name}" requires a number of at least 1.')
         args = [count]
     return name, args
 
@@ -136,15 +137,15 @@ def _parse_filter(text):
 def _parse_path(text, kind):
     parts = [p.strip() for p in text.split('.')]
     if not all(parts):
-        raise TemplateError(f'"{text}" is not a valid value. Use for example {{site.name}} or {{site.slug}}.')
+        raise TemplateError(f'"{text}" is not a valid value. For example, use {{site.name}} or {{site.slug}}.')
     root, rest = parts[0], parts[1:]
     if root == 'cf':
         # A custom field of the object itself.
         root, rest = kind.own_root, parts
     if root not in kind.roots:
         raise TemplateError(
-            f'Unknown value "{root}". For {kind.label_plural} a value starts with one of: '
-            f'{", ".join(sorted(kind.roots))}, or cf.'
+            f'Unknown value "{root}". For {kind.label_plural}, a value must start with one of: '
+            f'{', '.join(sorted(kind.roots))}, or cf.'
         )
     i = 0
     while i < len(rest):
@@ -154,20 +155,23 @@ def _parse_path(text, kind):
             continue
         if step == 'cf':
             if i + 1 >= len(rest):
-                raise TemplateError(f'"{text}": "cf" needs a custom field name after it, such as cf.code.')
+                raise TemplateError(f'"{text}": enter the name of a custom field after "cf", for example '
+                                    'cf.code.')
             if i + 2 != len(rest):
                 raise TemplateError(f'"{text}": a custom field must be the last part.')
             break
         if step not in ATTRIBUTES:
             raise TemplateError(
-                f'"{text}": "{step}" can\'t be used. Use one of: {", ".join(sorted(ATTRIBUTES))}, parent, cf.<name>.'
+                f'"{text}": "{step}" cannot be used. Use one of: {', '.join(sorted(ATTRIBUTES))}, parent, '
+                'cf.<name>.'
             )
         if i + 1 != len(rest):
             raise TemplateError(f'"{text}": "{step}" must be the last part.')
         break
     last = rest[-1] if rest else None
     if last is None or last == 'parent':
-        raise TemplateError(f'"{text}" names an object, not a value. Add .name or .slug, such as {{{text}.name}}.')
+        raise TemplateError(f'"{text}" is an object, not a value. Add .name or .slug, for example '
+                            f'{{{text}.name}}.')
     if root == kind.own_root and rest[0] != 'cf' and rest[0] not in kind.own_attributes:
         offers = ', '.join(['cf.<name>', *sorted(kind.own_attributes)])
         raise TemplateError(f'"{text}": the {kind.label.lower()} itself offers {offers}.')
@@ -187,7 +191,8 @@ def parse_name_filters(text):
         name, args = _parse_filter(item.lstrip())
         if name not in NAME_FILTERS:
             raise TemplateError(
-                f'"{name}" only works on one value. For the whole name use: {", ".join(NAME_FILTERS)}.'
+                f'"{name}" can only be used on a single value. For the whole name, use: '
+                f'{', '.join(NAME_FILTERS)}.'
             )
         filters.append((name, args))
     return filters
@@ -261,17 +266,18 @@ class Template:
                 literal.append('}')
                 continue
             if token in ('{', '}'):
-                raise TemplateError(f'Unmatched "{token}". Write "{token}{token}" for a literal brace.')
+                raise TemplateError(f'"{token}" has no matching brace. To use a brace as text, enter '
+                                    f'"{token}{token}".')
             if literal:
                 parts.append(Part('text', text=''.join(literal)))
                 literal = []
             inner = match.group(1)
             if not inner.strip():
-                raise TemplateError('Empty {} in the template.')
+                raise TemplateError('The template contains empty braces {}.')
             if inner.strip() in COUNTERS:
                 numbers += 1
                 if numbers > 1:
-                    raise TemplateError('A template can have only one counter: {n}, {a-z} or {A-Z}.')
+                    raise TemplateError('A template can contain only one counter: {n}, {a-z} or {A-Z}.')
                 parts.append(Part('number', text=COUNTERS[inner.strip()]))
                 continue
             path, *filters = inner.lstrip().split('|')

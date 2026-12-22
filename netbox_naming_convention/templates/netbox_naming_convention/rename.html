@@ -1,7 +1,7 @@
 {% extends 'base/layout.html' %}
 {% load i18n %}
 
-{% block title %}{% if rule %}{% blocktrans with kinds=kind.label_plural %}Rename {{ kinds }} to the rule "{{ rule }}"{% endblocktrans %}{% else %}{% blocktrans with kinds=kind.label_plural %}Rename {{ kinds }} to their rules{% endblocktrans %}{% endif %}{% endblock %}
+{% block title %}{% if rule %}{% blocktrans with kinds=kind.label_plural %}Rename {{ kinds }} with the rule "{{ rule }}"{% endblocktrans %}{% else %}{% blocktrans with kinds=kind.label_plural %}Rename {{ kinds }} with their rules{% endblocktrans %}{% endif %}{% endblock %}
 
 {% block content %}
 <div class="row">
@@ -10,7 +10,7 @@
     <div class="card">
       <h2 class="card-header">{% blocktrans with n=rows|length %}New Names ({{ n }}){% endblocktrans %}</h2>
       <table class="table table-hover">
-        <thead><tr><th>{{ kind.label }}</th><th>{% trans "Now" %}</th><th></th><th>{% trans "New name" %}</th></tr></thead>
+        <thead><tr><th>{{ kind.label }}</th><th>{% trans "Current name" %}</th><th></th><th>{% trans "New name" %}</th></tr></thead>
         {% for obj, name in rows %}
         <tr>
           <td><a href="{{ obj.get_absolute_url }}">{{ obj.pk }}</a></td>
@@ -40,7 +40,7 @@
       <input type="hidden" name="import_method" value="direct">
       <input type="hidden" name="_naming_rename" value="1">
       <p class="text-secondary">
-        {% trans "The names are saved through NetBox's import, like any bulk edit: with your permissions, in the change log, and through approval when netbox-change-approval is installed. A number someone takes in the meantime makes that row fail; open this page again for fresh names." %}
+        {% trans "The new names are saved as a bulk import. NetBox checks your permissions and adds the changes to the change log. If netbox-change-approval is installed, the changes may need approval. If another user takes a number before you save, that row fails. Open this page again to get new names." %}
       </p>
       <div class="text-end">
         <a href="{{ back_url }}" class="btn btn-outline-secondary">{% trans "Cancel" %}</a>

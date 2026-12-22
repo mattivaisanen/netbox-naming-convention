@@ -21,7 +21,7 @@ Changed:
 - Limits (constraints) on the permission to reserve names are applied.
 - Rules a user may not view are no longer named on the report, the object
   forms, the rule preview, change requests or in `suggest/`.
-- *Rename Selected to the Suggested Names* is shown only to users who may both
+- *Rename Selected to Suggested Names* is shown only to users who may both
   add and change that kind of object, which NetBox's import needs.
 - The report and rule pages are several times faster with many objects.
 - The *Warn* setting is described as what it does: names that do not fit are
@@ -36,6 +36,11 @@ Changed:
   conditions and options are behind headings that open on click; a heading
   opens by itself when something in it is set.
 - An empty list of naming rules says what a rule is for.
+- All texts are reviewed and use clear, standard English. The enforcement
+  *Refuse* is now *Require*, *Wait for* is *Required values*, *Never handed
+  out* is *Excluded numbers* and *Fill gaps* is *Reuse free numbers*. Stored
+  values, settings and API fields keep their names; column headings in exports
+  and label texts in the API follow the new texts.
 
 Fixed:
 

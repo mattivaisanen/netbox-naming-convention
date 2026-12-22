@@ -16,7 +16,7 @@ same lists as below.
 | `{region.name}`, `{site_group.slug}` | the site's region or group (`parent` works here too) |
 | `{site.cf.code}`, `{cf.code}` | a custom field of the site, or of the device itself |
 | `{device.serial}`, `{device.asset_tag}` | the device's own values |
-| `{{`, `}}` | literal braces |
+| `{{`, `}}` | the characters { and } |
 
 Virtual machines have `{site.…}`, `{region.…}`, `{site_group.…}`,
 `{cluster.name}`, `{cluster_type.slug}`, `{cluster_group.slug}`,
@@ -30,7 +30,7 @@ kind.
 Filters change a value, from left to right: `{site.name|first:2|upper}`. To apply one to the
 whole name instead, put it in the rule's *Filters for the whole name*.
 
-| Filter | Does |
+| Filter | Description |
 | --- | --- |
 | `upper`, `lower` | changes case |
 | `first:N`, `last:N` | keeps the first or last N characters |
@@ -38,12 +38,12 @@ whole name instead, put it in the rule's *Filters for the whole name*.
 | `alnum` | keeps only letters and digits |
 | `nospace` | removes spaces |
 | `replace:old:new` | replaces text (`replace: :-`; leave `new` out to remove) |
-| `default:X` | X when the value is empty |
+| `default:X` | X if the value is empty |
 | `before:X`, `after:X` | adds X before or after the value, only when there is one (`{rack.name\|before:-}`) |
 | `optional` | leaves the part out when it is empty |
 
 A value that is empty and not `optional` (or `default`) makes the name wait,
-like the rule's *Wait for* fields: under the name the device form shows the
+like the rule's *Required values* fields: under the name the device form shows the
 rule, what names look like (`AMS1-SW###-[Rack]`) and what it still waits
 for. A device saved
 without that value is saved without a name, unless the rule refuses names
@@ -52,7 +52,7 @@ for them the missing value is an error until it is set (or a name is typed).
 
 ## Examples
 
-| Devices | Template | Names |
+| Devices | Template | Applies to |
 | --- | --- | --- |
 | Switches, with the rack | `{site.slug\|upper}-SW{n}-{rack.name}` | `AMS1-SW014-R01` |
 | The same, rack optional | `{site.slug\|upper}-SW{n}{rack.name\|before:-\|optional}` | `AMS1-SW015`, `AMS1-SW016-R02` |

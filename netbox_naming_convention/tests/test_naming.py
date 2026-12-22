@@ -173,7 +173,7 @@ class NamingTests(NetBoxData, TestCase):
         self.device(rack=self.ab8)
         with self.assertRaises(ValidationError) as caught:
             self.device(rack=self.ab8)
-        self.assertIn('full', str(caught.exception))
+        self.assertIn('no free numbers', str(caught.exception))
 
     def test_fixed_text_and_optional_rack(self):
         self.switches.template = 'EXELSWI{n}{rack.name|before:_|optional}'
@@ -472,7 +472,7 @@ class LetterCounterTests(NetBoxData, TestCase):
         self.letters.save()
         self.device(rack=self.ab8)
         self.device(rack=self.ab8)
-        self.assertIn('full', suggest(self.device(rack=self.ab8, save=False)).error)
+        self.assertIn('no free numbers', suggest(self.device(rack=self.ab8, save=False)).error)
 
     def test_rule_checks(self):
         self.letters.number_last = 27

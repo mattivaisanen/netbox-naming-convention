@@ -21,13 +21,13 @@
       <h2 class="card-header">{% blocktrans with n=report.total kinds=kind.label_plural %}{{ n }} {{ kinds }}{% endblocktrans %}</h2>
       <div class="list-group list-group-flush">
         <a href="?object_type={{ kind.key }}&show=drifted" class="list-group-item list-group-item-action d-flex{% if show == 'drifted' %} active{% endif %}">
-          {% trans "Name doesn't follow its rule" %}<span class="ms-auto">{{ report.counts.drifted }}</span>
+          {% trans "Name does not follow the rule" %}<span class="ms-auto">{{ report.counts.drifted }}</span>
         </a>
         <a href="?object_type={{ kind.key }}&show=unnamed" class="list-group-item list-group-item-action d-flex{% if show == 'unnamed' %} active{% endif %}">
           {% trans "No name yet" %}<span class="ms-auto">{{ report.counts.unnamed }}</span>
         </a>
         <a href="?object_type={{ kind.key }}&show=no_rule" class="list-group-item list-group-item-action d-flex{% if show == 'no_rule' %} active{% endif %}">
-          {% trans "No rule names it" %}<span class="ms-auto">{{ report.counts.no_rule }}</span>
+          {% trans "No matching rule" %}<span class="ms-auto">{{ report.counts.no_rule }}</span>
         </a>
         {% if exclude_tag %}
         <a href="?object_type={{ kind.key }}&show=excluded" class="list-group-item list-group-item-action d-flex{% if show == 'excluded' %} active{% endif %}">
@@ -35,13 +35,13 @@
         </a>
         {% endif %}
         <a href="?object_type={{ kind.key }}&show=follows" class="list-group-item list-group-item-action d-flex{% if show == 'follows' %} active{% endif %}">
-          {% trans "Follows its rule" %}<span class="ms-auto">{{ report.counts.follows }}</span>
+          {% trans "Name follows the rule" %}<span class="ms-auto">{{ report.counts.follows }}</span>
         </a>
       </div>
       {% if exclude_tag and not exclude_tag_obj %}
       <div class="card-footer text-secondary">
-        {% blocktrans %}Objects are excluded from naming with the tag {{ exclude_tag }}, which doesn't exist yet.{% endblocktrans %}
-        {% if exclude_tag_add_url %}<a href="{{ exclude_tag_add_url }}">{% trans "Create it" %}</a>{% endif %}
+        {% blocktrans %}Objects with the tag {{ exclude_tag }} are excluded from naming, but this tag does not exist yet.{% endblocktrans %}
+        {% if exclude_tag_add_url %}<a href="{{ exclude_tag_add_url }}">{% trans "Create tag" %}</a>{% endif %}
       </div>
       {% endif %}
       {% if report.truncated %}<div class="card-footer text-secondary">{% blocktrans with kinds=kind.label_plural %}Only the first {{ limit }} {{ kinds }} are counted.{% endblocktrans %}</div>{% endif %}
@@ -50,13 +50,13 @@
       <h2 class="card-header">{% trans "Rules" %}</h2>
       {% if report.rules %}
       <table class="table table-hover">
-        <thead><tr><th>{% trans "Rule" %}</th><th>{{ kind.label_plural|capfirst }}</th><th>{% trans "To fix" %}</th></tr></thead>
+        <thead><tr><th>{% trans "Rule" %}</th><th>{{ kind.label_plural|capfirst }}</th><th>{% trans "To correct" %}</th></tr></thead>
         {% for entry in report.rules %}
         <tr><td><a href="{{ entry.rule.get_absolute_url }}">{{ entry.rule }}</a></td><td>{{ entry.count }}</td><td>{{ entry.drifted }}</td></tr>
         {% endfor %}
       </table>
       {% else %}
-      <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}No rule names any {{ kinds }} yet.{% endblocktrans %}</div>
+      <div class="card-body text-secondary">{% blocktrans with kinds=kind.label_plural %}No rules apply to {{ kinds }} yet.{% endblocktrans %}</div>
       {% endif %}
     </div>
   </div>
@@ -66,7 +66,7 @@
         <form action="{% url 'plugins:netbox_naming_convention:report_rename' %}?object_type={{ kind.key }}" method="post">
           {% csrf_token %}
           {% render_table table 'inc/table.html' %}
-          {% if report.shown|length >= shown_limit %}<div class="card-footer text-secondary">{% blocktrans with kinds=kind.label_plural %}The first {{ shown_limit }} {{ kinds }} are listed.{% endblocktrans %}</div>{% endif %}
+          {% if report.shown|length >= shown_limit %}<div class="card-footer text-secondary">{% blocktrans with kinds=kind.label_plural %}The first {{ shown_limit }} {{ kinds }} are shown.{% endblocktrans %}</div>{% endif %}
           {% if can_rename or exclude_url %}
           <div class="card-footer text-end">
             {% if exclude_url %}
@@ -76,13 +76,13 @@
             <button type="submit" formaction="{{ exclude_url }}" class="btn btn-sm btn-outline-secondary"><i class="mdi mdi-tag-off-outline"></i> {% trans "Exclude Selected from Naming" %}</button>
             {% endif %}
             {% if can_rename %}
-            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename Selected to the Suggested Names" %}</button>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="mdi mdi-rename-outline"></i> {% trans "Rename Selected to Suggested Names" %}</button>
             {% endif %}
           </div>
           {% endif %}
         </form>
       {% else %}
-        <div class="card-body text-secondary">{% trans "Nothing here." %}</div>
+        <div class="card-body text-secondary">{% trans "No objects found." %}</div>
       {% endif %}
     </div>
   </div>

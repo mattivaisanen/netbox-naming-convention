@@ -148,7 +148,7 @@ def render_name(obj, rule, waits=True):
     try:
         template = rule.parsed_template
     except TemplateError as e:
-        out.error = _('The rule "{rule}" has a broken template: {error}').format(rule=rule, error=e)
+        out.error = _('The template of the rule "{rule}" has an error: {error}').format(rule=rule, error=e)
         return out, False
     kind = rule.kind
     prepare(obj)
@@ -281,7 +281,7 @@ def _pick(out, rule, obj, series, keep_current, taken=None):
             out.error = str(e)
             return out
         if number is None:
-            out.error = _('The primary IP {ip} does not match the rule\'s IP pattern {pattern}.').format(
+            out.error = _('The primary IP address {ip} does not match the IP pattern {pattern} of the rule.').format(
                 ip=ip, pattern=rule.ip_pattern,
             )
             return out
@@ -318,7 +318,7 @@ def _pick(out, rule, obj, series, keep_current, taken=None):
             released=set(series.released if series else ()) | _expired(out.series),
         )
     except NumberError:
-        out.error = _('The series {series} is full: no free numbers from {first} to {last}.').format(
+        out.error = _('The series {series} has no free numbers from {first} to {last}.').format(
             series=out.prefix or out.series, first=rule.format_number(rule.number_first),
             last=rule.format_number(rule.last_number),
         )
@@ -358,7 +358,7 @@ def _fixed_reserved(obj, rule, name, keep_current):
     reserved = ReservedName.objects.active().filter(object_type=rule.kind.key, name__iexact=name)
     if not reserved.exists():
         return None
-    return _('The name {name} is reserved. Type it in to use the reservation.').format(name=name)
+    return _('The name {name} is reserved. To use the reservation, enter this name.').format(name=name)
 
 
 def assign(obj, rule=None):
@@ -451,14 +451,14 @@ def reserve(obj, rule, count=1, *, expires=None, description='', user=None):
 def _reserve(obj, rule, count, expires, description, user):
     """The work of reserve(), without the permission check."""
     if rule.number_source == NumberSourceChoices.IP:
-        return [], _('A rule that reads its number from the IP can\'t reserve names.')
+        return [], _('Names cannot be reserved from a rule that uses the number from the IP address.')
     if not 1 <= count <= RESERVE_LIMIT:
-        return [], _('Reserve from 1 to {n} names at a time.').format(n=RESERVE_LIMIT)
+        return [], _('You can reserve from 1 to {n} names at a time.').format(n=RESERVE_LIMIT)
     out, has_number = render_name(obj, rule, waits=False)
     if out.error:
         return [], out.error
     if out.missing:
-        return [], _('The name needs a value for: {missing}.').format(missing=', '.join(out.missing))
+        return [], _('These values are required for the name: {missing}.').format(missing=', '.join(out.missing))
     fields = {
         'object_type': rule.kind.key, 'rule': rule, 'expires': expires, 'description': description,
         'created_by': getattr(user, 'username', '') or '',
@@ -492,17 +492,17 @@ def _reserve_fixed(out, rule, count, fields):
     """A rule without {n} gives one name: reserve it when nobody has it."""
     name = out.prefix
     if count != 1:
-        return [], _('The rule gives only one name (its template has no {n}).')
+        return [], _('The rule gives only one name, because its template does not contain {n}.')
     if error := _too_long(name, rule):
         return [], error
     model = rule.kind.model
     if model.objects.filter(name__iexact=name).exists():
-        return [], _('A {kind} named {name} exists already.').format(kind=rule.kind.label.lower(), name=name)
+        return [], _('A {kind} with the name {name} already exists.').format(kind=rule.kind.label.lower(), name=name)
     ReservedName.objects.filter(object_type=rule.kind.key, name__iexact=name).exclude(
         pk__in=ReservedName.objects.active(),
     ).delete()
     if ReservedName.objects.filter(object_type=rule.kind.key, name__iexact=name).exists():
-        return [], _('{name} is reserved already.').format(name=name)
+        return [], _('{name} is already reserved.').format(name=name)
     return [ReservedName.objects.create(name=name, **fields)], None
 
 
@@ -616,17 +616,18 @@ def check_typed_name(obj, rule):
     if out.error:
         return out.error
     if out.missing and out.missing != ['primary IP']:
-        return _('The rule "{rule}" needs a value for: {missing}.').format(rule=rule, missing=', '.join(out.missing))
+        return _('The rule "{rule}" requires these values: '
+                 '{missing}.').format(rule=rule, missing=', '.join(out.missing))
     _rule, fits = follows(obj, rule)
     if not fits:
         example = suggest(obj, rule)
-        hint = _(' Leave the name empty to get {name}.').format(name=example.name) if example.ready else ''
+        hint = _(' Leave the name blank to use {name}.').format(name=example.name) if example.ready else ''
         return _('The name does not follow the rule "{rule}".').format(rule=rule) + hint
     if has_number:
         parts = split_name(obj.name, out.prefix, out.suffix, rule.member_suffix, rule.letters, rule.name_match)
         number = parts.number
         if is_skipped(number, rule.skip_ranges):
-            return _('Number {number} is never handed out by the rule "{rule}".').format(
+            return _('The rule "{rule}" does not allow the number {number}.').format(
                 number=rule.format_number(number), rule=rule,
             )
         # Stack members and names with extra text share their number on

@@ -50,7 +50,7 @@ class NumberSourceChoices(ChoiceSet):
 
     CHOICES = (
         (SEQUENCE, _('Running number'), 'blue'),
-        (IP, _('From primary IP'), 'purple'),
+        (IP, _('From the primary IP address'), 'purple'),
     )
 
 
@@ -87,7 +87,7 @@ class EnforcementChoices(ChoiceSet):
     CHOICES = (
         (OFF, _('Off'), 'gray'),
         (WARN, _('Warn'), 'yellow'),
-        (REFUSE, _('Refuse'), 'red'),
+        (REFUSE, _('Require'), 'red'),
     )
 
 
@@ -149,14 +149,14 @@ class NamingRule(NetBoxModel):
     priority = models.PositiveIntegerField(
         verbose_name=_('priority'), default=100,
         help_text=_(
-            'Rules are checked from the lowest number up; the first that matches names the device. On the '
-            'same priority, the rule with more kinds of conditions wins.'
+            'Rules are checked from the lowest number to the highest, and the first rule that matches is '
+            'used. If the priority is equal, the rule with more types of conditions is used.'
         ),
     )
 
     object_type = models.CharField(
-        verbose_name=_('names'), max_length=30, choices=ObjectTypeChoices, default=ObjectTypeChoices.DEVICE,
-        help_text=_('The kind of object the rule names.'),
+        verbose_name=_('applies to'), max_length=30, choices=ObjectTypeChoices, default=ObjectTypeChoices.DEVICE,
+        help_text=_('The type of object that the rule applies to.'),
     )
 
     # Conditions. Which apply depends on the object type (kinds.py); a device
@@ -164,7 +164,7 @@ class NamingRule(NetBoxModel):
     # value matches; all conditions must match.
     roles = models.ManyToManyField(
         to='dcim.DeviceRole', related_name='+', blank=True, verbose_name=_('roles'),
-        help_text=_('Child roles match too.'),
+        help_text=_('Child roles are included.'),
     )
     device_types = models.ManyToManyField(
         to='dcim.DeviceType', related_name='+', blank=True, verbose_name=_('device types'),
@@ -184,7 +184,7 @@ class NamingRule(NetBoxModel):
     )
     regions = models.ManyToManyField(
         to='dcim.Region', related_name='+', blank=True, verbose_name=_('regions'),
-        help_text=_('Sites in child regions match too.'),
+        help_text=_('Sites in child regions are included.'),
     )
     site_groups = models.ManyToManyField(
         to='dcim.SiteGroup', related_name='+', blank=True, verbose_name=_('site groups'),
@@ -192,7 +192,7 @@ class NamingRule(NetBoxModel):
     sites = models.ManyToManyField(to='dcim.Site', related_name='+', blank=True, verbose_name=_('sites'))
     locations = models.ManyToManyField(
         to='dcim.Location', related_name='+', blank=True, verbose_name=_('locations'),
-        help_text=_('Child locations match too.'),
+        help_text=_('Child locations are included.'),
     )
     tenants = models.ManyToManyField(to='tenancy.Tenant', related_name='+', blank=True, verbose_name=_('tenants'))
     platforms = models.ManyToManyField(
@@ -212,8 +212,9 @@ class NamingRule(NetBoxModel):
     constraint = models.JSONField(
         verbose_name=_('advanced condition'), blank=True, null=True,
         help_text=_(
-            'Optional. A filter in the format of NetBox permission constraints, for example '
-            '{"serial__startswith": "FOC"}, or a list of such filters (any may match).'
+            'Optional. A filter in the same format as the constraints of NetBox permissions, for example '
+            '{"serial__startswith": "FOC"}. If you enter a list of filters, an object must match at least '
+            'one of them.'
         ),
     )
 
@@ -221,31 +222,33 @@ class NamingRule(NetBoxModel):
     template = models.CharField(
         verbose_name=_('template'), max_length=200,
         help_text=_(
-            'Literal text, {n} for the number ({a-z} or {A-Z} to count in letters) and values of the object '
-            'such as {site.slug|upper} or {rack.name|before:-|optional}.'
+            'Enter text and the values to insert. Use {n} for the number, or {a-z} or {A-Z} to count with '
+            'letters. Use values of the object such as {site.slug|upper} or {rack.name|before:-|optional}.'
         ),
     )
     required_values = ArrayField(
         base_field=models.CharField(max_length=20, choices=RequiredValueChoices),
-        blank=True, default=default_required_values, verbose_name=_('wait for'),
+        blank=True, default=default_required_values, verbose_name=_('required values'),
         help_text=_(
-            'The name is filled in only once these are set, besides the values the template uses. New device '
-            'rules wait for the fields the device form requires.'
+            'The name is suggested only when these fields are set, in addition to the values in the '
+            'template. New rules for devices require the same fields as the device form.'
         ),
     )
     name_filters = models.CharField(
         verbose_name=_('filters for the whole name'), max_length=200, blank=True,
         help_text=_(
-            'Applied to the whole name after the template, for example ascii|nospace|lower. The number is '
-            'not changed. Filters: upper, lower, ascii, alnum, nospace, replace:old:new.'
+            'These filters change the whole name after the template is applied, for example '
+            'ascii|nospace|lower. They do not change the number. Available filters: upper, lower, ascii, '
+            'alnum, nospace, replace:old:new.'
         ),
     )
     name_match = models.CharField(
         verbose_name=_('name match'), max_length=10, choices=NameMatchChoices, default=NameMatchChoices.EXACT,
         help_text=_(
-            'Whether names may have other text around the rule\'s name. Exact: none. Starts with: anything may '
-            'follow, so SRV01-new and SRV01-replica both follow SRV{n} as number 1. Contains: anything around it. '
-            'Ends with: anything may come before. Suggested names have no extra text.'
+            'How exactly a name must match the rule. Exact: no additional text is allowed. Starts with: text '
+            'is allowed after the name, so SRV01-new and SRV01-replica both match SRV{n} with the number 1. '
+            'Contains: text is allowed before and after the name. Ends with: text is allowed before the '
+            'name. Suggested names have no additional text.'
         ),
     )
     number_source = models.CharField(
@@ -255,53 +258,57 @@ class NamingRule(NetBoxModel):
     ip_pattern = models.CharField(
         verbose_name=_('IP pattern'), max_length=200, blank=True,
         help_text=_(
-            'Only for "From primary IP": a mask such as *.*.*.N (the octet marked N is the number) or a '
-            'regular expression with one group.'
+            'Used only with "From the primary IP address". Enter a mask such as *.*.*.N, where N marks the '
+            'part of the address to use as the number, or a regular expression with one group.'
         ),
     )
     number_digits = models.PositiveSmallIntegerField(
         verbose_name=_('digits'), default=3, validators=[MinValueValidator(1), MaxValueValidator(MAX_DIGITS)],
         help_text=_(
-            'Numbers are padded with zeros to this many digits (3 gives 007). Also for numbers from the IP; '
-            '1 leaves them as they are.'
+            'The minimum number of digits. Shorter numbers start with zeros, so 3 digits gives 007. Enter 1 '
+            'for no extra zeros. This also applies to numbers from the IP address.'
         ),
     )
     number_first = models.PositiveIntegerField(verbose_name=_('first number'), default=1)
     number_last = models.PositiveIntegerField(
         verbose_name=_('last number'), blank=True, null=True,
         help_text=_(
-            'Leave empty for the largest number the digits allow (999 for 3 digits). Letters count a=1 to z=26.'
+            'Leave blank to use the highest number for the selected digits (999 for 3 digits). For letters, '
+            'a is 1 and z is 26.'
         ),
     )
     skip_numbers = models.CharField(
-        verbose_name=_('numbers never handed out'), max_length=200, blank=True,
-        help_text=_('Numbers and ranges, for example "0, 100-199". Letters for a letter counter: "i, o".'),
+        verbose_name=_('excluded numbers'), max_length=200, blank=True,
+        help_text=_('Numbers and ranges that are never used, for example "0, 100-199". If the template '
+                    'counts with letters, enter letters, for example "i, o".'),
     )
     fill_gaps = models.BooleanField(
-        verbose_name=_('fill gaps'), default=False,
+        verbose_name=_('reuse free numbers'), default=False,
         help_text=_(
-            'Hand out the lowest free number, including those of deleted objects. Off: always one more '
-            'than the highest number ever handed out.'
+            'Use the lowest free number, including the numbers of deleted objects. When off, the next number '
+            'is always one higher than the highest number that was used.'
         ),
     )
     number_scope = models.CharField(
         verbose_name=_('number scope'), max_length=10, choices=NumberScopeChoices,
         default=NumberScopeChoices.SHARED,
-        help_text=_('Shared: counts per text before the number. Whole name: counts per full name.'),
+        help_text=_('Shared: names with the same text before the number share one number series. Whole name: '
+                    'each full name has its own number series.'),
     )
     member_suffix = models.CharField(
         verbose_name=_('member suffix'), max_length=20, blank=True,
         help_text=_(
-            'Optional. An ending a name may have after the number, for stack or cluster members. '
-            '# is one or more digits: -# lets SW005-1 and SW005-2 follow the rule, both as number 5.'
+            'Optional. The text that can follow the number in the names of stack or cluster members. The '
+            'character # stands for one or more digits. For example, with -# the names SW005-1 and SW005-2 '
+            'both match the rule with the number 5.'
         ),
     )
     enforcement = models.CharField(
         verbose_name=_('enforcement'), max_length=10, choices=EnforcementChoices,
         default=EnforcementChoices.WARN,
         help_text=_(
-            'Off: only suggest and fill in names. Warn: the same; names that do not fit are listed in the report. '
-            'Refuse: new names must fit.'
+            'Off: names are only suggested. Warn: names are suggested, and names that do not follow the rule '
+            'are listed in the report. Require: new names must follow the rule.'
         ),
     )
     comments = models.TextField(verbose_name=_('comments'), blank=True)
@@ -422,25 +429,27 @@ class NamingRule(NetBoxModel):
         else:
             letters = template.counter in ('lower', 'upper')
             if self.number_source == NumberSourceChoices.IP and not template.has_number:
-                errors['template'] = _('A rule that reads its number from the IP needs {n} in the template.')
+                errors['template'] = _('The template must contain {n} when the number comes from the IP '
+                                       'address.')
             elif self.number_source == NumberSourceChoices.IP and letters:
-                errors['template'] = _('A number from the IP is written in digits: use {n}, not letters.')
+                errors['template'] = _('A number from the IP address uses digits. Use {n} in the template, '
+                                       'not letters.')
             elif letters and not 1 <= self.number_first <= len(LETTERS):
-                errors['number_first'] = _('Letters count from 1 (a) to 26 (z).')
+                errors['number_first'] = _('For letters, enter a number from 1 (a) to 26 (z).')
             elif letters and self.number_last is not None and self.number_last > len(LETTERS):
-                errors['number_last'] = _('Letters count from 1 (a) to 26 (z).')
+                errors['number_last'] = _('For letters, enter a number from 1 (a) to 26 (z).')
         if self.number_source == NumberSourceChoices.IP and not kind.has_primary_ip:
-            errors['number_source'] = _('{kinds} have no primary IP to read a number from.').format(
+            errors['number_source'] = _('{kinds} do not have a primary IP address.').format(
                 kinds=kind.label_plural.capitalize(),
             )
         statuses = dict(kind.statuses.CHOICES)
         if unknown := [status for status in self.statuses or [] if status not in statuses]:
-            errors['statuses'] = _('Not a status of {kinds}: {statuses}.').format(
+            errors['statuses'] = _('These statuses are not available for {kinds}: {statuses}.').format(
                 kinds=kind.label_plural, statuses=', '.join(unknown),
             )
         self._default_wait_for()
         if unknown := [value for value in self.required_values or [] if value not in kind.wait_for]:
-            errors['required_values'] = _('{kinds} have no {values}.').format(
+            errors['required_values'] = _('{kinds} do not have {values}.').format(
                 kinds=kind.label_plural.capitalize(), values=', '.join(unknown),
             )
         try:
@@ -458,7 +467,7 @@ class NamingRule(NetBoxModel):
             errors['skip_numbers'] = str(e)
         if self.member_suffix and (self.member_suffix[0] == '#' or self.member_suffix[0].isdigit()):
             # SW005 + "#" would be SW0051: the number and the ending must be told apart.
-            errors['member_suffix'] = _('The member suffix must start with something other than a digit, such as -#.')
+            errors['member_suffix'] = _('The member suffix must not start with a digit. For example, use -#.')
         if self.number_last is not None and self.number_last < self.number_first:
             errors['number_last'] = _('The last number must not be lower than the first.')
         if self.constraint is not None:
@@ -468,7 +477,7 @@ class NamingRule(NetBoxModel):
                 if problems := constraint_errors(self.constraint, kind):
                     errors['constraint'] = problems
             else:
-                errors['constraint'] = _('Use a JSON object or a list of objects.')
+                errors['constraint'] = _('Enter a JSON object or a list of objects.')
         if errors:
             raise ValidationError(errors)
 
@@ -486,9 +495,9 @@ class NamingSeries(models.Model):
     filling off.
     """
     key = models.CharField(verbose_name=_('series'), max_length=255, unique=True)
-    high_water = models.PositiveIntegerField(verbose_name=_('highest number handed out'), default=0)
+    high_water = models.PositiveIntegerField(verbose_name=_('highest number used'), default=0)
     released = ArrayField(
-        base_field=models.PositiveIntegerField(), verbose_name=_('numbers given back'), blank=True, default=list,
+        base_field=models.PositiveIntegerField(), verbose_name=_('numbers available again'), blank=True, default=list,
     )
     last_updated = models.DateTimeField(auto_now=True)
 
@@ -523,7 +532,7 @@ class AssignedName(models.Model):
     rule = models.ForeignKey(to=NamingRule, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     #: The rule's name at the time, kept when the rule is deleted.
     rule_name = models.CharField(verbose_name=_('rule'), max_length=100)
-    how = models.CharField(verbose_name=_('how'), max_length=10, choices=AssignedHowChoices)
+    how = models.CharField(verbose_name=_('assignment method'), max_length=10, choices=AssignedHowChoices)
     created = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -586,7 +595,8 @@ class ReservedName(models.Model):
     number = models.PositiveIntegerField(verbose_name=_('number'), null=True, blank=True)
     expires = models.DateField(
         verbose_name=_('expires'), null=True, blank=True,
-        help_text=_('After this day the number is free again. Empty: kept until used or removed.'),
+        help_text=_('The number can be used again after this day. Leave blank to keep the name reserved '
+                    'until it is used or removed.'),
     )
     description = models.CharField(verbose_name=_('description'), max_length=200, blank=True)
     created_by = models.CharField(verbose_name=_('reserved by'), max_length=150, blank=True)

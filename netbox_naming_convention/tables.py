@@ -11,7 +11,7 @@ from .models import NamingRule
 class NamingRuleTable(NetBoxTable):
     name = tables.Column(linkify=True)
     enabled = columns.BooleanColumn()
-    object_type = columns.ChoiceFieldColumn(verbose_name=_('Names'))
+    object_type = columns.ChoiceFieldColumn(verbose_name=_('Applies to'))
     template = tables.Column(attrs={'td': {'class': 'font-monospace'}})
     roles = columns.ManyToManyColumn(linkify_item=True)
     device_types = columns.ManyToManyColumn(linkify_item=True)
@@ -26,8 +26,8 @@ class NamingRuleTable(NetBoxTable):
     class Meta(NetBoxTable.Meta):
         model = NamingRule
         empty_text = _(
-            'No naming rules found. '
-            'A naming rule suggests names for new objects and lists the ones that do not fit.'
+            'No naming rules found. A naming rule suggests names for new objects and lists the names that do '
+            'not follow the rule.'
         )
         fields = (
             'pk', 'id', 'name', 'enabled', 'priority', 'object_type', 'template', 'name_match', 'roles', 'device_types',
@@ -78,5 +78,5 @@ class ReportObjectTable(RuleObjectTable):
     def render_rule(self, record):
         rule = getattr(record, 'naming_rule', None)
         if getattr(record, 'naming_rule_hidden', False):
-            return _('(not shown)')
+            return _('(hidden)')
         return format_html('<a href="{}">{}</a>', rule.get_absolute_url(), rule) if rule else '—'
