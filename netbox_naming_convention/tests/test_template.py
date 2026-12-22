@@ -5,11 +5,11 @@ from ..numbering import NumberError, next_number, number_from_ip, parse_skip
 from ..template import Template, TemplateError
 
 VALUES = {
-    ('site', 'name'): 'Utrecht',
+    ('site', 'name'): 'Elmton',
     ('role', 'name'): 'Access',
     ('role', 'parent', 'name'): 'Switch',
-    ('rack', 'name'): 'RA8',
-    ('site', 'cf', 'code'): 'UT',
+    ('rack', 'name'): 'AB8',
+    ('site', 'cf', 'code'): 'EL',
     ('location', 'name'): '',
 }
 
@@ -20,47 +20,47 @@ def render(text, values=VALUES):
 
 class TemplateTests(SimpleTestCase):
     def test_example_from_the_plan(self):
-        out = render('NL{site.name|first:2|upper}{role.parent.name|first:3|upper}{n}_{rack.name}')
-        self.assertEqual((out.prefix, out.suffix, out.missing), ('NLUTSWI', '_RA8', []))
-        self.assertEqual(out.name('154'), 'NLUTSWI154_RA8')
+        out = render('EX{site.name|first:2|upper}{role.parent.name|first:3|upper}{n}_{rack.name}')
+        self.assertEqual((out.prefix, out.suffix, out.missing), ('EXELSWI', '_AB8', []))
+        self.assertEqual(out.name('154'), 'EXELSWI154_AB8')
 
     def test_letter_counter(self):
         out = render('{rack.name}{a-z}')
-        self.assertEqual((out.prefix, out.suffix, Template('{rack.name}{a-z}').counter), ('RA8', '', 'lower'))
+        self.assertEqual((out.prefix, out.suffix, Template('{rack.name}{a-z}').counter), ('AB8', '', 'lower'))
         self.assertEqual(Template('X{A-Z}').counter, 'upper')
         with self.assertRaises(TemplateError):
             Template('{n}{a-z}')
         self.assertEqual(parse_skip('i, o, x-z', letters=True), [(9, 9), (15, 15), (24, 26)])
 
     def test_fixed_text(self):
-        out = render('NLUTSWI{n}')
-        self.assertEqual((out.prefix, out.suffix), ('NLUTSWI', ''))
+        out = render('EXELSWI{n}')
+        self.assertEqual((out.prefix, out.suffix), ('EXELSWI', ''))
 
     def test_no_number(self):
         out = render('{site.name|lower}-{rack.name}')
         self.assertFalse(out.has_number)
-        self.assertEqual(out.name(), 'utrecht-RA8')
+        self.assertEqual(out.name(), 'elmton-AB8')
 
     def test_missing_value_waits(self):
-        out = render('NLUT{n}{location.name}')
+        out = render('EXEL{n}{location.name}')
         self.assertEqual(out.missing, ['location'])
 
     def test_optional_and_before(self):
-        out = render('NLUT{n}{location.name|before:_|optional}{rack.name|before:_}')
-        self.assertEqual((out.suffix, out.missing), ('_RA8', []))
+        out = render('EXEL{n}{location.name|before:_|optional}{rack.name|before:_}')
+        self.assertEqual((out.suffix, out.missing), ('_AB8', []))
 
     def test_default(self):
         self.assertEqual(render('{location.name|default:X}').prefix, 'X')
 
     def test_filters(self):
-        values = {('site', 'name'): 'Hämeen Linna'}
-        self.assertEqual(render('{site.name|ascii|nospace|upper}', values).prefix, 'HAMEENLINNA')
-        self.assertEqual(render('{site.name|last:5}', values).prefix, 'Linna')
-        self.assertEqual(render('{site.name|replace: :-}', values).prefix, 'Hämeen-Linna')
-        self.assertEqual(render('{site.name|replace: }', values).prefix, 'HämeenLinna')
+        values = {('site', 'name'): 'Grön Vallo'}
+        self.assertEqual(render('{site.name|ascii|nospace|upper}', values).prefix, 'GRONVALLO')
+        self.assertEqual(render('{site.name|last:5}', values).prefix, 'Vallo')
+        self.assertEqual(render('{site.name|replace: :-}', values).prefix, 'Grön-Vallo')
+        self.assertEqual(render('{site.name|replace: }', values).prefix, 'GrönVallo')
 
     def test_custom_field(self):
-        self.assertEqual(render('NL{site.cf.code}').prefix, 'NLUT')
+        self.assertEqual(render('EX{site.cf.code}').prefix, 'EXEL')
 
     def test_literal_braces(self):
         self.assertEqual(render('a{{b}}').prefix, 'a{b}')

@@ -1,4 +1,5 @@
 from django.utils.translation import gettext as _
+from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
@@ -8,10 +9,11 @@ from rest_framework.views import APIView
 
 from netbox.api.viewsets import BaseViewSet, NetBoxModelViewSet
 from users.models import Token
+from utilities.exceptions import PermissionsViolation
 
 from .. import filtersets
 from ..kinds import KINDS
-from ..matching import exclude_tag, find_rule, is_excluded
+from ..matching import exclude_tag, find_rule, is_excluded, visible_rules
 from ..models import NamingRule, ReservedName
 from ..naming import free_reservations, reserve, suggest
 from ..values import object_from_values
@@ -58,6 +60,7 @@ class SuggestView(APIView):
     def get_view_name(self):
         return 'Suggest a name'
 
+    @extend_schema(request=serializers.SuggestSerializer, responses=serializers.SuggestionSerializer)
     def post(self, request):
         serializer = serializers.SuggestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -74,6 +77,8 @@ class SuggestView(APIView):
         result = suggest(obj, keep_current=bool(values.get('id')))
         data = result.as_dict()
         data['current'] = obj.name or None
+        if result.rule and result.rule.pk not in visible_rules(user):
+            data['rule']['name'] = None  # the form still needs to know that a rule matched
         # The form says why no rule names the object.
         data['excluded'] = exclude_tag() if is_excluded(obj) else None
         return Response(data)
@@ -102,6 +107,9 @@ class ReserveView(APIView):
     def get_view_name(self):
         return 'Reserve names'
 
+    @extend_schema(
+        request=serializers.ReserveSerializer, responses={201: serializers.ReservedNameSerializer(many=True)},
+    )
     def post(self, request):
         serializer = serializers.ReserveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -125,9 +133,13 @@ class ReserveView(APIView):
         if rule.kind is not kind:
             return Response({'detail': _('The rule "{rule}" names {kinds}.').format(
                 rule=rule, kinds=rule.kind.label_plural)}, status=status.HTTP_400_BAD_REQUEST)
-        reservations, error = reserve(
-            obj, rule, values['count'], expires=values.get('expires'), description=values['description'], user=user,
-        )
+        try:
+            reservations, error = reserve(
+                obj, rule, values['count'], expires=values.get('expires'), description=values['description'],
+                user=user,
+            )
+        except PermissionsViolation:
+            raise PermissionDenied(_('Your permission to reserve names does not cover these names.'))
         if error:
             return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
         data = serializers.ReservedNameSerializer(reservations, many=True, context={'request': request}).data

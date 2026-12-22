@@ -143,8 +143,13 @@ def _waiting(rule, suggestion):
     )
 
 
-def name_on_save(sender, instance, raw=False, **kwargs):
-    if raw or getattr(instance, '_naming_skip', False):
+def _saves_name(update_fields):
+    """False for save(update_fields=[...]) without the name: such a save can't store one."""
+    return update_fields is None or 'name' in update_fields
+
+
+def name_on_save(sender, instance, raw=False, update_fields=None, **kwargs):
+    if raw or getattr(instance, '_naming_skip', False) or not _saves_name(update_fields):
         return
     if instance.name and not naming.is_auto(instance):
         # A name someone gave: only remember its number.
@@ -200,8 +205,8 @@ def _refuse_unchecked(instance):
         raise AbortRequest(error)
 
 
-def record_on_save(sender, instance, raw=False, **kwargs):
-    if raw:
+def record_on_save(sender, instance, raw=False, update_fields=None, **kwargs):
+    if raw or not _saves_name(update_fields):
         return
     if instance.name:
         # The reserved name is in use now.

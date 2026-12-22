@@ -12,7 +12,7 @@ import re
 
 from django.utils.translation import gettext as _
 
-from .matching import exclude_tag, find_rule, is_excluded, rule_matches, rule_objects, rules_queryset
+from .matching import exclude_tag, find_rule, is_excluded, rule_label, rule_matches, rule_objects, rules_queryset
 from .naming import render_name, suggest
 
 #: Objects of the rule shown in the preview.
@@ -62,7 +62,7 @@ def _row(obj, hint):
     return {'object': obj, 'name': hint.name if hint.ready else None, 'note': note}
 
 
-def _tried(obj, rule):
+def _tried(obj, rule, user):
     """The preview for the object picked on the form: its name, and whether this rule names it."""
     kind = rule.kind.label.lower()
     if is_excluded(obj):
@@ -79,7 +79,7 @@ def _tried(obj, rule):
         if first is rule:
             why = None
         else:
-            why = _('The rule "{rule}" names this {kind} first.').format(rule=first, kind=kind)
+            why = _('The rule "{rule}" names this {kind} first.').format(rule=rule_label(first, user), kind=kind)
     return {**_row(obj, suggest(obj, rule)), 'why': why}
 
 
@@ -108,7 +108,7 @@ def preview(form, user, obj=None):
         rows.append(_row(each, hint))
     return {
         'pattern': pattern_parts(out.pattern),
-        'tried': _tried(obj, rule) if obj is not None else None,
+        'tried': _tried(obj, rule, user) if obj is not None else None,
         'rows': rows,
         'more': len(objs) >= PREVIEW_LIMIT,
         'kind': rule.kind,

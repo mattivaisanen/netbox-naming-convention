@@ -111,6 +111,27 @@ class SuggestSerializer(serializers.Serializer):
     custom_fields = serializers.DictField(required=False)
 
 
+class SuggestedRuleSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField(allow_null=True, help_text='Null when you may not view the rule.')
+    enforcement = serializers.ChoiceField(choices=EnforcementChoices)
+
+
+class SuggestionSerializer(serializers.Serializer):
+    """The answer of suggest/, for the API schema (see naming.Suggestion)."""
+    rule = SuggestedRuleSerializer(allow_null=True)
+    name = serializers.CharField(allow_null=True, help_text='The suggested name, once nothing is missing.')
+    number = serializers.IntegerField(allow_null=True)
+    series = serializers.CharField(allow_null=True)
+    missing = serializers.ListField(child=serializers.CharField(), help_text='Values the name still waits for.')
+    error = serializers.CharField(allow_null=True)
+    ready = serializers.BooleanField()
+    kept_number = serializers.BooleanField(help_text='An existing object keeps the number it has.')
+    pattern = serializers.CharField(allow_null=True, help_text='The name with ### for the number.')
+    current = serializers.CharField(allow_null=True, help_text='The name the object has now.')
+    excluded = serializers.CharField(allow_null=True, help_text='The exclusion tag, when the object has it.')
+
+
 class ReserveSerializer(SuggestSerializer):
     """What to reserve: the values the names are built from (as for suggest), how many, and for how long."""
     rule = serializers.IntegerField(

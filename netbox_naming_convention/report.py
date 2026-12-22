@@ -14,7 +14,7 @@ The report reads only; renaming goes through the rename page like on a rule.
 """
 from dataclasses import dataclass, field
 
-from .matching import find_rule, is_excluded, kind_rules
+from .matching import find_rule, is_excluded, kind_rules, with_shared_trees
 from .naming import follows, suggest
 
 #: Most objects the report looks at.
@@ -36,6 +36,7 @@ class RuleCount:
 class Report:
     kind: object
     counts: dict = field(default_factory=lambda: dict.fromkeys(GROUPS, 0))
+    #: Counts per rule, only of rules the user may view.
     rules: list = field(default_factory=list)
     #: The objects of the group asked for, at most REPORT_SHOWN.
     shown: list = field(default_factory=list)
@@ -68,15 +69,19 @@ def group_of(obj, rules):
     return ('follows' if fits else 'drifted'), rule
 
 
-def build_report(kind, objects, show='drifted'):
-    """The report for `objects` (a queryset of `kind`), listing the group `show`."""
+def build_report(kind, objects, show='drifted', visible=None):
+    """
+    The report for `objects` (a queryset of `kind`), listing the group
+    `show`. `visible` holds the pks of the rules that may be named (default:
+    all); objects of other rules are counted, without saying which rule.
+    """
     report = Report(kind)
     rules = kind_rules(kind)
     per_rule = {rule.pk: RuleCount(rule) for rule in rules}
     objects = objects.select_related(*related_fields(kind)).prefetch_related('tags').order_by('name', 'pk')
     taken = {}
     seen = 0
-    for obj in objects.iterator(chunk_size=500):
+    for obj in with_shared_trees(objects.iterator(chunk_size=500), kind):
         if seen >= REPORT_LIMIT:
             report.truncated = True
             break
@@ -89,6 +94,7 @@ def build_report(kind, objects, show='drifted'):
         if group != show or len(report.shown) >= REPORT_SHOWN:
             continue
         obj.naming_rule = rule
+        obj.naming_rule_hidden = rule is not None and visible is not None and rule.pk not in visible
         obj.suggested_name = None
         if rule is not None:
             # Numbers suggested earlier on the page count as taken, as when renaming.
@@ -98,5 +104,7 @@ def build_report(kind, objects, show='drifted'):
                 if hint.number is not None:
                     taken.setdefault(hint.series, set()).add(hint.number)
         report.shown.append(obj)
-    report.rules = [entry for entry in per_rule.values() if entry.count]
+    report.rules = [
+        entry for pk, entry in per_rule.items() if entry.count and (visible is None or pk in visible)
+    ]
     return report

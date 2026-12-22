@@ -32,6 +32,7 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from netbox.context import current_request
+from utilities.exceptions import PermissionsViolation
 
 from .kinds import prepare
 from .matching import find_rule, related_object
@@ -157,6 +158,9 @@ def render_name(obj, rule, waits=True):
     out.pattern = _match_pattern(pattern, rule)
     if template.has_number:
         out.series = series_key(out.prefix, out.suffix, rule.number_scope, kind.key)
+        if not out.missing:
+            # Text too long for any number: stop before its series is stored.
+            out.error = _too_long(out.prefix + rule.format_number(rule.number_first) + out.suffix, rule)
     if template.has_number and rule.number_source == NumberSourceChoices.IP and _primary_ip(obj) is None:
         out.missing.append('primary IP')
     return out, template.has_number
@@ -423,8 +427,22 @@ def reserve(obj, rule, count=1, *, expires=None, description='', user=None):
     Reserve the next `count` names `rule` gives an object like `obj` (an
     unsaved object carrying the values the name is built from, such as its
     site and rack). Takes the numbers under the series lock, like assign().
-    Returns (reservations, error); nothing is reserved on an error.
+    Returns (reservations, error); nothing is reserved on an error. Raises
+    PermissionsViolation, with nothing reserved, when the constraints on the
+    permission of `user` don't allow the reservations.
     """
+    with transaction.atomic():
+        reservations, error = _reserve(obj, rule, count, expires, description, user)
+        if user is not None and reservations:
+            # Constraints can look at any field, so check the saved rows, as NetBox does.
+            pks = [reservation.pk for reservation in reservations]
+            if ReservedName.objects.restrict(user, 'add').filter(pk__in=pks).count() != len(pks):
+                raise PermissionsViolation
+    return reservations, error
+
+
+def _reserve(obj, rule, count, expires, description, user):
+    """The work of reserve(), without the permission check."""
     if rule.number_source == NumberSourceChoices.IP:
         return [], _('A rule that reads its number from the IP can\'t reserve names.')
     if not 1 <= count <= RESERVE_LIMIT:

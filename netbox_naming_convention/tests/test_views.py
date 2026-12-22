@@ -1,7 +1,9 @@
 """Web pages: rules, the device form helper, CSV import."""
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from dcim.choices import DeviceStatusChoices
@@ -9,10 +11,12 @@ from dcim.models import Device
 
 from core.models import ObjectChange, ObjectType
 from extras.models import Tag
+from netbox.search.backends import search_backend
+from users.models import ObjectPermission
 
 from .. import reference, template
 from ..kinds import KINDS
-from ..models import AssignedName, NamingRule
+from ..models import AssignedName, NamingRule, ReservedName
 from .utils import NetBoxData
 
 URL = 'plugins:netbox_naming_convention:'
@@ -23,31 +27,29 @@ class ViewTests(NetBoxData, TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.make_netbox()
-        cls.switches = cls.rule(roles=[cls.switch], sites=[cls.utrecht], name='Utrecht switches')
+        cls.switches = cls.rule(roles=[cls.switch], sites=[cls.elmton], name='Elmton switches')
         cls.user = get_user_model().objects.create(username='admin', is_superuser=True)
 
     def setUp(self):
         self.client.force_login(self.user)
 
     def test_rule_pages(self):
-        self.device(rack=self.ra8)
-        Device.objects.create(name='old-switch', site=self.utrecht, role=self.access, device_type=self.c9300,
-                              rack=self.ra8)
+        self.device(rack=self.ab8)
+        Device.objects.create(name='old-switch', site=self.elmton, role=self.access, device_type=self.x100,
+                              rack=self.ab8)
         self.assertEqual(self.client.get(reverse(URL + 'namingrule_list')).status_code, 200)
         page = self.client.get(self.switches.get_absolute_url())
-        self.assertContains(page, 'NLUTSWI002_RA8')  # next name of the series
+        self.assertContains(page, 'EXELSWI002_AB8')  # next name of the series
         # With gap filling the listed object's own number is still in use.
         self.switches.fill_gaps = True
         self.switches.save()
         page = self.client.get(self.switches.get_absolute_url())
-        self.assertEqual(page.context['series'][0]['next'], 'NLUTSWI002_RA8')
+        self.assertEqual(page.context['series'][0]['next'], 'EXELSWI002_AB8')
         self.assertContains(page, 'old-switch')  # does not follow the rule
         self.assertEqual(self.client.get(reverse(URL + 'namingrule_add')).status_code, 200)
 
     def test_rule_page_lists_only_objects_the_user_may_view(self):
-        from users.models import ObjectPermission
-
-        Device.objects.create(name='hidden-switch', site=self.utrecht, role=self.access, device_type=self.c9300)
+        Device.objects.create(name='hidden-switch', site=self.elmton, role=self.access, device_type=self.x100)
         user = get_user_model().objects.create(username='rules-only')
         permission = ObjectPermission.objects.create(name='View rules', actions=['view'])
         permission.object_types.add(ObjectType.objects.get_for_model(NamingRule))
@@ -60,14 +62,14 @@ class ViewTests(NetBoxData, TestCase):
 
     def test_rule_form(self):
         response = self.client.post(reverse(URL + 'namingrule_add'), {
-            'name': 'Printers', 'template': 'NLUTPRN{n}', 'priority': 100, 'enabled': 'on',
+            'name': 'Printers', 'template': 'EXELPRN{n}', 'priority': 100, 'enabled': 'on',
             'number_source': 'sequence', 'number_digits': 3, 'number_first': 1, 'number_scope': 'shared',
             'enforcement': 'warn', 'tag_match': 'all',
         })
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'needs at least one role')
         response = self.client.post(reverse(URL + 'namingrule_add'), {
-            'name': 'Printers', 'template': 'NLUTPRN{n}', 'priority': 100, 'enabled': 'on',
+            'name': 'Printers', 'template': 'EXELPRN{n}', 'priority': 100, 'enabled': 'on',
             'roles': [self.printer.pk], 'number_source': 'sequence', 'number_digits': 3, 'number_first': 1,
             'number_scope': 'shared', 'enforcement': 'warn', 'tag_match': 'all',
         })
@@ -77,7 +79,7 @@ class ViewTests(NetBoxData, TestCase):
     def test_device_form_has_the_helper(self):
         page = self.client.get(reverse('dcim:device_add'))
         self.assertContains(page, "var MODE = 'add'")
-        device = self.device(rack=self.ra8)
+        device = self.device(rack=self.ab8)
         page = self.client.get(reverse('dcim:device_edit', args=[device.pk]))
         self.assertContains(page, "var MODE = 'edit'")
         self.assertNotContains(self.client.get(reverse('dcim:site_add')), 'var MODE')
@@ -99,40 +101,40 @@ class ViewTests(NetBoxData, TestCase):
 
     def test_device_form_without_name(self):
         response = self.client.post(reverse('dcim:device_add'), {
-            'site': self.utrecht.pk, 'role': self.access.pk, 'device_type': self.c9300.pk, 'rack': self.ra8.pk,
+            'site': self.elmton.pk, 'role': self.access.pk, 'device_type': self.x100.pk, 'rack': self.ab8.pk,
             'status': DeviceStatusChoices.STATUS_ACTIVE, 'airflow': '', 'face': '',
         })
         self.assertEqual(response.status_code, 302, response.content[:3000])
-        self.assertEqual(Device.objects.get().name, 'NLUTSWI001_RA8')
+        self.assertEqual(Device.objects.get().name, 'EXELSWI001_AB8')
 
     def test_device_form_with_the_rules_name_takes_a_free_number(self):
-        # The form showed NLUTSWI001_RA8, but someone saved that number meanwhile.
-        self.device(rack=self.ra8)
+        # The form showed EXELSWI001_AB8, but someone saved that number meanwhile.
+        self.device(rack=self.ab8)
         response = self.client.post(reverse('dcim:device_add'), {
-            'name': 'NLUTSWI001_RA8', '_naming_auto': '1',
-            'site': self.utrecht.pk, 'role': self.access.pk, 'device_type': self.c9300.pk, 'rack': self.ra8.pk,
+            'name': 'EXELSWI001_AB8', '_naming_auto': '1',
+            'site': self.elmton.pk, 'role': self.access.pk, 'device_type': self.x100.pk, 'rack': self.ab8.pk,
             'status': DeviceStatusChoices.STATUS_ACTIVE,
         })
         self.assertEqual(response.status_code, 302, response.content[:3000])
-        self.assertTrue(Device.objects.filter(name='NLUTSWI002_RA8').exists())
+        self.assertTrue(Device.objects.filter(name='EXELSWI002_AB8').exists())
 
     def test_device_form_typed_name_is_kept(self):
         response = self.client.post(reverse('dcim:device_add'), {
-            'name': 'my-switch', 'site': self.utrecht.pk, 'role': self.access.pk, 'device_type': self.c9300.pk,
-            'rack': self.ra8.pk, 'status': DeviceStatusChoices.STATUS_ACTIVE,
+            'name': 'my-switch', 'site': self.elmton.pk, 'role': self.access.pk, 'device_type': self.x100.pk,
+            'rack': self.ab8.pk, 'status': DeviceStatusChoices.STATUS_ACTIVE,
         })
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Device.objects.filter(name='my-switch').exists())
 
     def test_csv_import_without_names(self):
         csv = 'site,role,device_type,manufacturer,rack,status\n' + '\n'.join(
-            f'Utrecht,Access,C9300-48P,Cisco,{rack},active' for rack in ('RA8', 'RA9')
+            f'Elmton,Access,X100-48P,Acme,{rack},active' for rack in ('AB8', 'AB9')
         )
         response = self.client.post(reverse('dcim:device_bulk_import'), {'data': csv, 'format': 'csv',
                                                                          'csv_delimiter': ','})
         self.assertEqual(response.status_code, 302, response.content[:3000])
         self.assertEqual(sorted(Device.objects.values_list('name', flat=True)),
-                         ['NLUTSWI001_RA8', 'NLUTSWI002_RA9'])
+                         ['EXELSWI001_AB8', 'EXELSWI002_AB9'])
 
     def test_rule_form_shows_the_fields_of_its_number_source(self):
         url = reverse(URL + 'namingrule_add')
@@ -151,28 +153,28 @@ class ViewTests(NetBoxData, TestCase):
 
     def test_changing_what_a_rule_names_drops_conditions_it_has_no_use_for(self):
         response = self.client.post(reverse(URL + 'namingrule_edit', args=[self.switches.pk]), {
-            'name': 'Utrecht racks', 'template': 'R{n}', 'priority': 100, 'enabled': 'on',
-            'object_type': 'rack', 'sites': [self.utrecht.pk], 'number_source': 'sequence', 'number_digits': 2,
+            'name': 'Elmton racks', 'template': 'R{n}', 'priority': 100, 'enabled': 'on',
+            'object_type': 'rack', 'sites': [self.elmton.pk], 'number_source': 'sequence', 'number_digits': 2,
             'number_first': 1, 'number_scope': 'shared', 'enforcement': 'warn', 'tag_match': 'all',
             'required_values': ['site'],
         })
         self.assertEqual(response.status_code, 302, response.content[:3000])
         self.assertFalse(self.switches.roles.exists())  # racks have no device roles
-        self.assertEqual(list(self.switches.sites.all()), [self.utrecht])
+        self.assertEqual(list(self.switches.sites.all()), [self.elmton])
 
     def test_reserve_names_from_the_rule_page(self):
         url = reverse(URL + 'namingrule_reserve', args=[self.switches.pk])
         page = self.client.get(url)
         self.assertContains(page, 'id="id_rack"')
-        response = self.client.post(url, {'count': 2, 'site': self.utrecht.pk, 'role': self.access.pk,
-                                          'rack': self.ra8.pk})
+        response = self.client.post(url, {'count': 2, 'site': self.elmton.pk, 'role': self.access.pk,
+                                          'rack': self.ab8.pk})
         self.assertEqual(response.status_code, 302, response.content[:3000])
         page = self.client.get(self.switches.get_absolute_url())
-        self.assertContains(page, 'NLUTSWI001_RA8')
-        self.assertContains(page, 'NLUTSWI002_RA8')
+        self.assertContains(page, 'EXELSWI001_AB8')
+        self.assertContains(page, 'EXELSWI002_AB8')
         first = self.switches.reserved_names.first()
         self.client.post(reverse(URL + 'namingrule_unreserve', args=[self.switches.pk]), {'pk': [first.pk]})
-        self.assertEqual(list(self.switches.reserved_names.values_list('name', flat=True)), ['NLUTSWI002_RA8'])
+        self.assertEqual(list(self.switches.reserved_names.values_list('name', flat=True)), ['EXELSWI002_AB8'])
 
     def test_ip_rule_form_saves_without_the_sequence_fields(self):
         response = self.client.post(reverse(URL + 'namingrule_add'), {
@@ -201,10 +203,10 @@ class ViewTests(NetBoxData, TestCase):
     def test_device_form_helper_locks_names_that_follow_the_rule(self):
         page = self.client.get(reverse('dcim:device_add'))
         self.assertContains(page, "var LOCKED = 'yes'")
-        named = self.device(rack=self.ra8)
+        named = self.device(rack=self.ab8)
         page = self.client.get(reverse('dcim:device_edit', args=[named.pk]))
         self.assertContains(page, "var LOCKED = 'yes'")
-        typed = self.device(name='my-switch', rack=self.ra8)
+        typed = self.device(name='my-switch', rack=self.ab8)
         page = self.client.get(reverse('dcim:device_edit', args=[typed.pk]))
         self.assertContains(page, "var LOCKED = ''")
 
@@ -214,50 +216,50 @@ class ViewTests(NetBoxData, TestCase):
 
     def test_name_from_the_rule_is_recorded(self):
         response = self.client.post(reverse('dcim:device_add'), {
-            'site': self.utrecht.pk, 'role': self.access.pk, 'device_type': self.c9300.pk, 'rack': self.ra8.pk,
+            'site': self.elmton.pk, 'role': self.access.pk, 'device_type': self.x100.pk, 'rack': self.ab8.pk,
             'status': DeviceStatusChoices.STATUS_ACTIVE, 'changelog_message': 'New switch',
         })
         self.assertEqual(response.status_code, 302, response.content[:3000])
         device = Device.objects.get()
         change = ObjectChange.objects.get(changed_object_id=device.pk, action='create')
-        self.assertEqual(change.message, 'New switch | Name from naming rule "Utrecht switches"')
+        self.assertEqual(change.message, 'New switch | Name from naming rule "Elmton switches"')
         assigned = AssignedName.of(device).get()
-        self.assertEqual((assigned.name, assigned.how, assigned.rule), ('NLUTSWI001_RA8', 'auto', self.switches))
+        self.assertEqual((assigned.name, assigned.how, assigned.rule), ('EXELSWI001_AB8', 'auto', self.switches))
 
     def test_typed_name_is_not_recorded(self):
         self.client.post(reverse('dcim:device_add'), {
-            'name': 'my-switch', 'site': self.utrecht.pk, 'role': self.access.pk, 'device_type': self.c9300.pk,
-            'rack': self.ra8.pk, 'status': DeviceStatusChoices.STATUS_ACTIVE,
+            'name': 'my-switch', 'site': self.elmton.pk, 'role': self.access.pk, 'device_type': self.x100.pk,
+            'rack': self.ab8.pk, 'status': DeviceStatusChoices.STATUS_ACTIVE,
         })
         device = Device.objects.get()
         self.assertFalse(AssignedName.objects.exists())
         self.assertEqual(ObjectChange.objects.get(changed_object_id=device.pk, action='create').message, '')
 
     def test_suggest_again_is_recorded(self):
-        device = self.device(rack=self.ra8)
-        form = {'site': self.utrecht.pk, 'role': self.access.pk, 'device_type': self.c9300.pk, 'rack': self.ra9.pk,
+        device = self.device(rack=self.ab8)
+        form = {'site': self.elmton.pk, 'role': self.access.pk, 'device_type': self.x100.pk, 'rack': self.ab9.pk,
                 'status': DeviceStatusChoices.STATUS_ACTIVE}
         # A name typed by hand that happens to differ from the suggestion: not recorded.
         self.client.post(reverse('dcim:device_edit', args=[device.pk]), {
-            **form, 'name': 'NLUTSWI005_RA9', '_naming_suggested': 'NLUTSWI001_RA9',
+            **form, 'name': 'EXELSWI005_AB9', '_naming_suggested': 'EXELSWI001_AB9',
         })
-        self.assertFalse(AssignedName.objects.filter(name='NLUTSWI005_RA9').exists())
-        device.rack = self.ra8
-        device.name = 'NLUTSWI001_RA8'
+        self.assertFalse(AssignedName.objects.filter(name='EXELSWI005_AB9').exists())
+        device.rack = self.ab8
+        device.name = 'EXELSWI001_AB8'
         device.save()
         response = self.client.post(reverse('dcim:device_edit', args=[device.pk]), {
-            **form, 'name': 'NLUTSWI001_RA9', '_naming_suggested': 'NLUTSWI001_RA9',
+            **form, 'name': 'EXELSWI001_AB9', '_naming_suggested': 'EXELSWI001_AB9',
         })
         self.assertEqual(response.status_code, 302, response.content[:3000])
         device.refresh_from_db()
-        self.assertEqual(device.name, 'NLUTSWI001_RA9')
-        self.assertEqual(AssignedName.of(device).get(name='NLUTSWI001_RA9').how, 'suggested')
+        self.assertEqual(device.name, 'EXELSWI001_AB9')
+        self.assertEqual(AssignedName.of(device).get(name='EXELSWI001_AB9').how, 'suggested')
         change = ObjectChange.objects.filter(changed_object_id=device.pk, action='update').latest('time')
-        self.assertEqual(change.message, 'Name suggested by naming rule "Utrecht switches"')
+        self.assertEqual(change.message, 'Name suggested by naming rule "Elmton switches"')
 
     def test_rename_devices_to_the_rule(self):
-        one = self.device(name='old-1', rack=self.ra8)
-        two = self.device(name='old-2', rack=self.ra9)
+        one = self.device(name='old-1', rack=self.ab8)
+        two = self.device(name='old-2', rack=self.ab9)
         page = self.client.get(self.switches.get_absolute_url())
         self.assertContains(page, reverse(URL + 'namingrule_rename', args=[self.switches.pk]))
         self.assertContains(page, f'name="pk" value="{one.pk}"')  # the objects can be ticked
@@ -265,7 +267,7 @@ class ViewTests(NetBoxData, TestCase):
                                 {'pk': [one.pk, two.pk]})
         self.assertEqual(page.status_code, 200)
         data = page.context['data']
-        self.assertEqual(data, f'id,name\n{one.pk},NLUTSWI001_RA8\n{two.pk},NLUTSWI002_RA9\n')
+        self.assertEqual(data, f'id,name\n{one.pk},EXELSWI001_AB8\n{two.pk},EXELSWI002_AB9\n')
         # The confirm button sends it to NetBox's device import.
         response = self.client.post(reverse('dcim:device_bulk_import'), {
             'data': data, 'format': 'csv', 'csv_delimiter': ',', 'import_method': 'direct', '_naming_rename': '1',
@@ -273,17 +275,17 @@ class ViewTests(NetBoxData, TestCase):
         self.assertEqual(response.status_code, 302, response.content[:3000])
         one.refresh_from_db()
         two.refresh_from_db()
-        self.assertEqual((one.name, two.name), ('NLUTSWI001_RA8', 'NLUTSWI002_RA9'))
+        self.assertEqual((one.name, two.name), ('EXELSWI001_AB8', 'EXELSWI002_AB9'))
         self.assertEqual(AssignedName.of(one).get().how, 'suggested')
 
     def test_naming_report(self):
-        follows = self.device(rack=self.ra8)
-        drifted = self.device(name='old-1', rack=self.ra9)
+        follows = self.device(rack=self.ab8)
+        drifted = self.device(name='old-1', rack=self.ab9)
         # Made before the rule (bulk_create skips the plugin's save hooks).
-        unnamed, = Device.objects.bulk_create([self.device(rack=self.ra8, save=False)])
+        unnamed, = Device.objects.bulk_create([self.device(rack=self.ab8, save=False)])
         router = self.device(name='r1', role=self.router)
         excluded = Tag.objects.create(name='Naming excluded', slug='naming-excluded')
-        self.device(name='legacy-sw', rack=self.ra8, tags=[excluded])
+        self.device(name='legacy-sw', rack=self.ab8, tags=[excluded])
         url = reverse(URL + 'report')
         page = self.client.get(url)
         report = page.context['report']
@@ -291,7 +293,7 @@ class ViewTests(NetBoxData, TestCase):
         self.assertEqual([(entry.rule, entry.count, entry.drifted) for entry in report.rules],
                          [(self.switches, 3, 2)])
         self.assertEqual([obj.pk for obj in report.shown], [drifted.pk])
-        self.assertContains(page, 'NLUTSWI002_RA9')
+        self.assertContains(page, 'EXELSWI002_AB9')
         self.assertContains(page, f'name="pk" value="{drifted.pk}"')
         page = self.client.get(url, {'show': 'no_rule'})
         self.assertEqual([obj.pk for obj in page.context['report'].shown], [router.pk])
@@ -299,14 +301,14 @@ class ViewTests(NetBoxData, TestCase):
         # Ticked objects are renamed by their own rules; one without a rule is left alone.
         page = self.client.post(reverse(URL + 'report_rename') + '?object_type=device',
                                 {'pk': [drifted.pk, unnamed.pk, router.pk, follows.pk]})
-        self.assertEqual(page.context['data'], f'id,name\n{drifted.pk},NLUTSWI002_RA9\n{unnamed.pk},NLUTSWI003_RA8\n')
+        self.assertEqual(page.context['data'], f'id,name\n{drifted.pk},EXELSWI002_AB9\n{unnamed.pk},EXELSWI003_AB8\n')
         self.assertEqual([obj for obj, _reason in page.context['skipped']], [router])
         # Racks have their own tab.
         page = self.client.get(url, {'object_type': 'rack'})
         self.assertEqual(page.context['report'].counts['no_rule'], 2)
 
     def test_exclude_from_the_report(self):
-        drifted = self.device(name='old-1', rack=self.ra9)
+        drifted = self.device(name='old-1', rack=self.ab9)
         url = reverse(URL + 'report')
         self.assertContains(self.client.get(url), 'Create it')  # the tag doesn't exist yet
         excluded = Tag.objects.create(name='Naming excluded', slug='naming-excluded')
@@ -320,19 +322,19 @@ class ViewTests(NetBoxData, TestCase):
         self.assertEqual(self.client.get(url).context['report'].counts['excluded'], 1)
 
     def test_rule_preview(self):
-        named = self.device(rack=self.ra8)
-        Device.objects.create(name='old-switch', site=self.utrecht, role=self.access, device_type=self.c9300,
-                              rack=self.ra9)
+        named = self.device(rack=self.ab8)
+        Device.objects.create(name='old-switch', site=self.elmton, role=self.access, device_type=self.x100,
+                              rack=self.ab9)
         self.assertContains(self.client.get(reverse(URL + 'namingrule_add')), 'id="naming-preview"')
         url = reverse(URL + 'namingrule_preview')
         form = {
-            'name': 'Utrecht switches', 'priority': 100, 'roles': [self.switch.pk], 'sites': [self.utrecht.pk],
+            'name': 'Elmton switches', 'priority': 100, 'roles': [self.switch.pk], 'sites': [self.elmton.pk],
             'number_source': 'sequence', 'number_digits': 3, 'number_first': 1, 'number_scope': 'shared',
             'enforcement': 'warn', 'tag_match': 'all', 'required_values': ['site', 'role', 'device_type'],
         }
         # Editing a rule: its devices with the names the new template gives them.
         page = self.client.post(f'{url}?rule={self.switches.pk}', {**form, 'template': 'SW-{rack.name}-{n}'})
-        self.assertEqual([row['name'] for row in page.context['rows']], ['SW-RA8-001', 'SW-RA9-001'])
+        self.assertEqual([row['name'] for row in page.context['rows']], ['SW-AB8-001', 'SW-AB9-001'])
         self.assertEqual(page.context['rows'][0]['object'], named)
         self.assertEqual(self.switches.template, NamingRule.objects.get(pk=self.switches.pk).template)
         # A new rule, tried on a device of another rule.
@@ -344,3 +346,55 @@ class ViewTests(NetBoxData, TestCase):
         # A broken template only shows the error.
         page = self.client.post(url, {**form, 'template': 'SW{nope}'})
         self.assertTrue(page.context['errors'])
+
+    def limited_user(self, *grants):
+        """Signs in a user with only these permissions: (model, actions[, constraints])."""
+        user = get_user_model().objects.create(username='limited')
+        for model, actions, *constraints in grants:
+            permission = ObjectPermission.objects.create(
+                name=f'{model.__name__} {actions}', actions=actions, constraints=constraints[0] if constraints else None,
+            )
+            permission.object_types.add(ObjectType.objects.get_for_model(model))
+            permission.users.add(user)
+        self.client.force_login(user)
+        return user
+
+    @override_settings(EXEMPT_VIEW_PERMISSIONS=[])
+    def test_report_hides_rules_and_renaming_without_permission(self):
+        self.device(name='old-1', rack=self.ab8)
+        self.limited_user((Device, ['view', 'change']))
+        page = self.client.get(reverse(URL + 'report'))
+        self.assertContains(page, 'old-1')
+        self.assertNotContains(page, 'Elmton switches')
+        # Renames go through NetBox's import, which needs permission to add too.
+        self.assertNotContains(page, 'Rename selected')
+        self.assertEqual(self.client.post(reverse(URL + 'report_rename')).status_code, 403)
+
+    @override_settings(EXEMPT_VIEW_PERMISSIONS=[])
+    def test_reserving_follows_the_permission_constraints(self):
+        self.limited_user((NamingRule, ['view']), (Device, ['add']), (ReservedName, ['view', 'add'], {'name': 'other'}))
+        self.switches.template = 'SW{n}'
+        self.switches.save()
+        response = self.client.post(reverse(URL + 'namingrule_reserve', args=[self.switches.pk]), {'count': 1})
+        self.assertContains(response, 'does not cover these names')
+        api = reverse('plugins-api:netbox_naming_convention-api:reserve')
+        response = self.client.post(api, {'rule': self.switches.pk}, content_type='application/json')
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ReservedName.objects.exists())
+
+    def test_report_reads_each_tree_once(self):
+        url = reverse(URL + 'report')
+        self.device(rack=self.ab8)
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url)
+        for _i in range(5):
+            self.device(rack=self.ab8)
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(url)
+        self.assertEqual(len(few), len(many))
+
+    def test_rule_is_found_by_the_global_search(self):
+        search_backend.cache([self.switches])  # NetBox does this after the save's transaction
+        page = self.client.get(reverse('search'), {'q': 'Elmton switches'})
+        self.assertContains(page, self.switches.get_absolute_url())

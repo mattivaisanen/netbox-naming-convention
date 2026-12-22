@@ -1,4 +1,4 @@
-"""Shared test data: a Utrecht site with switches and routers."""
+"""Shared test data: a Elmton site with switches and routers."""
 from dcim.models import Device, DeviceRole, DeviceType, Manufacturer, Rack, Region, Site
 from extras.models import Tag
 
@@ -32,23 +32,23 @@ class NetBoxData:
 
     @classmethod
     def make_netbox(cls):
-        cls.holland = Region.objects.create(name='Holland', slug='holland')
-        cls.utrecht = Site.objects.create(name='Utrecht', slug='utrecht', region=cls.holland)
-        cls.nijmegen = Site.objects.create(name='Nijmegen', slug='nijmegen', region=cls.holland)
-        cls.ra8 = Rack.objects.create(name='RA8', site=cls.utrecht)
-        cls.ra9 = Rack.objects.create(name='RA9', site=cls.utrecht)
+        cls.northland = Region.objects.create(name='Northland', slug='northland')
+        cls.elmton = Site.objects.create(name='Elmton', slug='elmton', region=cls.northland)
+        cls.fairford = Site.objects.create(name='Fairford', slug='fairford', region=cls.northland)
+        cls.ab8 = Rack.objects.create(name='AB8', site=cls.elmton)
+        cls.ab9 = Rack.objects.create(name='AB9', site=cls.elmton)
         cls.switch = DeviceRole.objects.create(name='Switch', slug='switch')
         cls.access = DeviceRole.objects.create(name='Access', slug='access', parent=cls.switch)
         cls.router = DeviceRole.objects.create(name='Router', slug='router')
         cls.printer = DeviceRole.objects.create(name='Printer', slug='printer')
-        maker = Manufacturer.objects.create(name='Cisco', slug='cisco')
-        cls.c9300 = DeviceType.objects.create(manufacturer=maker, model='C9300-48P', slug='c9300-48p')
+        maker = Manufacturer.objects.create(name='Acme', slug='acme')
+        cls.x100 = DeviceType.objects.create(manufacturer=maker, model='X100-48P', slug='x100-48p')
         cls.lab = Tag.objects.create(name='lab', slug='lab')
 
     @classmethod
     def rule(cls, roles=(), device_types=(), sites=(), match_tags=(), **fields):
         fields.setdefault('name', f'Rule {NamingRule.objects.count() + 1}')
-        fields.setdefault('template', 'NL{site.name|first:2|upper}{role.parent.name|first:3|upper}{n}_{rack.name}')
+        fields.setdefault('template', 'EX{site.name|first:2|upper}{role.parent.name|first:3|upper}{n}_{rack.name}')
         rule = NamingRule.objects.create(**fields)
         rule.roles.set(roles)
         rule.device_types.set(device_types)
@@ -58,7 +58,7 @@ class NetBoxData:
 
     def device(self, name=None, site=None, role=None, rack=None, save=True, tags=(), **fields):
         device = Device(
-            name=name, site=site or self.utrecht, role=role or self.access, device_type=self.c9300,
+            name=name, site=site or self.elmton, role=role or self.access, device_type=self.x100,
             rack=rack, **fields,
         )
         if tags:

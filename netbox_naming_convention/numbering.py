@@ -132,7 +132,7 @@ def name_regex(prefix, suffix, scope, member_suffix='', letters=False, match='ex
 
     With a member suffix ("-#"), names of stack members such as SW005-1
     match too and count as number 5. With `letters`, the number is one
-    letter (RA8c is number 3 of RA8). `match` (see MATCHES) lets other text
+    letter (AB8c is number 3 of AB8). `match` (see MATCHES) lets other text
     come before the prefix and/or after the name.
     """
     counter, other = ('([a-z])', 'a-z') if letters else ('([0-9]+)', '0-9')
@@ -149,7 +149,7 @@ def name_regex(prefix, suffix, scope, member_suffix='', letters=False, match='ex
         return start + re.escape(prefix) + counter + guard + re.escape(suffix) + member + end
     # Shared scope: whatever follows the number is decoration, but it must not
     # be another digit (AMS1-SW1540 is number 1540, not 154), or another
-    # letter for a letter counter (RA8ab is not number 1 of RA8).
+    # letter for a letter counter (AB8ab is not number 1 of AB8).
     return start + re.escape(prefix) + counter + f'([^{other}]|$)'
 
 

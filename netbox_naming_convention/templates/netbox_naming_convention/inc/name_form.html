@@ -75,7 +75,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function about() {
-    var lines = [[TEXT.rule, last.rule.name]];
+    // The name is null when the user may not view the rule.
+    var lines = last.rule.name ? [[TEXT.rule, last.rule.name]] : [];
     if (last.pattern) { lines.push([TEXT.pattern, patternNode(last.pattern)]); }
     return lines;
   }
