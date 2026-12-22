@@ -13,12 +13,20 @@ from django.views import View
 
 from extras.models import Tag
 from netbox.views import generic
+from utilities.exceptions import PermissionsViolation
 from utilities.views import ConditionalLoginRequiredMixin, get_viewname, register_model_view
 
 from . import filtersets, forms, preview, reference, tables
 from .kinds import KINDS
 from .matching import (
-    exclude_tag, find_rule, is_excluded, kind_rules, object_tag_slugs, rule_objects,
+    exclude_tag,
+    find_rule,
+    is_excluded,
+    kind_rules,
+    object_tag_slugs,
+    rule_objects,
+    visible_rules,
+    with_shared_trees,
 )
 from .models import NamingRule, NamingSeries
 from .naming import follows, free_reservations, number_in_name, render_name, reserve, suggest
@@ -37,6 +45,14 @@ class NamingRuleListView(generic.ObjectListView):
     table = tables.NamingRuleTable
     filterset = filtersets.NamingRuleFilterSet
     filterset_form = forms.NamingRuleFilterForm
+
+
+def may_rename(user, kind):
+    """
+    Whether `user` can rename from the rule page and the report. Renames go
+    through NetBox's import page, which needs permission to add as well.
+    """
+    return user.has_perm(kind.permission('change')) and user.has_perm(kind.permission('add'))
 
 
 def rule_overview(rule, user):
@@ -116,7 +132,7 @@ class NamingRuleView(generic.ObjectView):
         user = request.user
         return {
             **overview, 'kind': kind, 'conditions': conditions, 'drifted_table': table,
-            'drifted_count': len(overview['drifted']), 'can_rename': user.has_perm(kind.permission('change')),
+            'drifted_count': len(overview['drifted']), 'can_rename': may_rename(user, kind),
             'reserved': instance.reserved_names.restrict(user, 'view'),
             'can_reserve': user.has_perm('netbox_naming_convention.add_reservedname'),
             'can_unreserve': user.has_perm('netbox_naming_convention.delete_reservedname'),
@@ -151,7 +167,7 @@ class NamingRulePreviewView(ConditionalLoginRequiredMixin, View):
     def post(self, request):
         user = request.user
         rule = None
-        if request.GET.get('rule', '').isdigit():
+        if request.GET.get('rule', '').isdecimal():
             rule = get_object_or_404(NamingRule.objects.restrict(user, 'change'), pk=request.GET['rule'])
         elif not user.has_perm('netbox_naming_convention.add_namingrule'):
             raise PermissionDenied
@@ -223,11 +239,13 @@ def render_rename(request, kind, back_url, rule=None):
     for that kind of object (id,name), so permissions, the change log and
     netbox-change-approval work as for any bulk edit.
     """
-    pks = [value for value in request.POST.getlist('pk') if value.isdigit()][:RENAME_LIMIT]
+    if not may_rename(request.user, kind):
+        raise PermissionDenied
+    pks = [value for value in request.POST.getlist('pk') if value.isdecimal()][:RENAME_LIMIT]
     objects = kind.model.objects.restrict(request.user, 'change').filter(pk__in=pks).select_related(
         *related_fields(kind),
     ).prefetch_related('tags').order_by('name', 'pk')
-    rows, skipped = rename_plan(kind, list(objects), rule)
+    rows, skipped = rename_plan(kind, list(with_shared_trees(objects, kind)), rule)
     out = io.StringIO()
     writer = csv.writer(out, lineterminator='\n')
     writer.writerow(('id', 'name'))
@@ -255,12 +273,14 @@ class NamingReportView(ConditionalLoginRequiredMixin, View):
         kind = _kind_from(request)
         show = request.GET.get('show') if request.GET.get('show') in GROUPS else 'drifted'
         objects = kind.model.objects.restrict(request.user, 'view')
-        result = build_report(kind, objects, show)
+        result = build_report(kind, objects, show, visible_rules(request.user))
         table = tables.ReportObjectTable(result.shown, kind, orderable=False)
-        can_change = show in ('drifted', 'unnamed') and request.user.has_perm(kind.permission('change'))
+        to_fix = show in ('drifted', 'unnamed')
+        can_change = to_fix and request.user.has_perm(kind.permission('change'))
         return render(request, 'netbox_naming_convention/report.html', {
             'report': result, 'kind': kind, 'kinds': KINDS.values(), 'show': show, 'table': table,
-            'limit': REPORT_LIMIT, 'shown_limit': REPORT_SHOWN, 'can_rename': can_change,
+            'limit': REPORT_LIMIT, 'shown_limit': REPORT_SHOWN,
+            'can_rename': to_fix and may_rename(request.user, kind),
             **exclude_context(request, kind, can_change),
         })
 
@@ -317,10 +337,13 @@ class NamingRuleReserveView(ConditionalLoginRequiredMixin, View):
             data = form.cleaned_data
             values = {key: data[key].pk if data.get(key) else None for key in form.value_fields}
             obj = object_from_values(request.user, rule.kind, values)
-            reservations, error = reserve(
-                obj, rule, data['count'], expires=data['expires'], description=data['description'],
-                user=request.user,
-            )
+            try:
+                reservations, error = reserve(
+                    obj, rule, data['count'], expires=data['expires'], description=data['description'],
+                    user=request.user,
+                )
+            except PermissionsViolation:
+                error = _('Your permission to reserve names does not cover these names.')
             if error is None:
                 messages.success(request, _('Reserved {names}.').format(names=', '.join(map(str, reservations))))
                 return redirect(rule.get_absolute_url())
@@ -333,7 +356,7 @@ class NamingRuleUnreserveView(ConditionalLoginRequiredMixin, View):
     """Free the reserved names ticked on the rule page."""
     def post(self, request, pk):
         rule = get_object_or_404(NamingRule.objects.restrict(request.user, 'view'), pk=pk)
-        pks = [value for value in request.POST.getlist('pk') if value.isdigit()]
+        pks = [value for value in request.POST.getlist('pk') if value.isdecimal()]
         deleted = free_reservations(rule.reserved_names.restrict(request.user, 'delete').filter(pk__in=pks))
         messages.success(request, _('Freed {n} reserved names.').format(n=deleted))
         return redirect(rule.get_absolute_url())

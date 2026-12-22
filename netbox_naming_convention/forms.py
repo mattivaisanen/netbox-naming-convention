@@ -8,7 +8,11 @@ from extras.models import Tag
 from netbox.forms import NetBoxModelFilterSetForm, NetBoxModelForm
 from tenancy.models import Tenant
 from utilities.forms.fields import (
-    CommentField, DynamicModelChoiceField, DynamicModelMultipleChoiceField, JSONField, TagFilterField,
+    CommentField,
+    DynamicModelChoiceField,
+    DynamicModelMultipleChoiceField,
+    JSONField,
+    TagFilterField,
 )
 from utilities.forms.rendering import FieldSet
 from utilities.forms.utils import get_field_value

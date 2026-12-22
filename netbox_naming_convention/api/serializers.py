@@ -1,24 +1,36 @@
 from rest_framework import serializers
 
 from dcim.api.serializers import (
-    DeviceRoleSerializer, DeviceTypeSerializer, LocationSerializer, PlatformSerializer, RackRoleSerializer,
-    RackTypeSerializer, RegionSerializer, SiteGroupSerializer, SiteSerializer,
+    DeviceRoleSerializer,
+    DeviceTypeSerializer,
+    LocationSerializer,
+    PlatformSerializer,
+    RackRoleSerializer,
+    RackTypeSerializer,
+    RegionSerializer,
+    SiteGroupSerializer,
+    SiteSerializer,
 )
+from dcim.models import DeviceRole, DeviceType, Location, Platform, RackRole, RackType, Region, Site, SiteGroup
 from extras.api.serializers import TagSerializer
+from extras.models import Tag
 from netbox.api.fields import ChoiceField, SerializedPKRelatedField
 from netbox.api.serializers import NetBoxModelSerializer
 from tenancy.api.serializers import TenantSerializer
-from virtualization.api.serializers import ClusterSerializer, VirtualMachineTypeSerializer
-
-from dcim.models import DeviceRole, DeviceType, Location, Platform, RackRole, RackType, Region, Site, SiteGroup
-from extras.models import Tag
 from tenancy.models import Tenant
+from virtualization.api.serializers import ClusterSerializer, VirtualMachineTypeSerializer
 from virtualization.models import Cluster, VirtualMachineType
 
 from ..kinds import KINDS
 from ..models import (
-    EnforcementChoices, NameMatchChoices, NamingRule, NumberScopeChoices, NumberSourceChoices, ObjectTypeChoices,
-    ReservedName, TagMatchChoices,
+    EnforcementChoices,
+    NameMatchChoices,
+    NamingRule,
+    NumberScopeChoices,
+    NumberSourceChoices,
+    ObjectTypeChoices,
+    ReservedName,
+    TagMatchChoices,
 )
 from ..naming import RESERVE_LIMIT
 
@@ -67,6 +79,8 @@ class NamingRuleSerializer(NetBoxModelSerializer):
 
     def validate(self, data):
         data = super().validate(data)
+        if self.nested:
+            return data  # NetBox 4.7.0 passes the rule itself here, not its values
         kind = KINDS.get(data.get('object_type') or getattr(self.instance, 'object_type', None) or 'device')
         if kind is None:
             return data
@@ -109,6 +123,27 @@ class SuggestSerializer(serializers.Serializer):
     primary_ip6 = serializers.IntegerField(required=False, allow_null=True)
     tags = serializers.ListField(child=serializers.IntegerField(), required=False)
     custom_fields = serializers.DictField(required=False)
+
+
+class SuggestedRuleSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField(allow_null=True, help_text='Null when you may not view the rule.')
+    enforcement = serializers.ChoiceField(choices=EnforcementChoices)
+
+
+class SuggestionSerializer(serializers.Serializer):
+    """The answer of suggest/, for the API schema (see naming.Suggestion)."""
+    rule = SuggestedRuleSerializer(allow_null=True)
+    name = serializers.CharField(allow_null=True, help_text='The suggested name, once nothing is missing.')
+    number = serializers.IntegerField(allow_null=True)
+    series = serializers.CharField(allow_null=True)
+    missing = serializers.ListField(child=serializers.CharField(), help_text='Values the name still waits for.')
+    error = serializers.CharField(allow_null=True)
+    ready = serializers.BooleanField()
+    kept_number = serializers.BooleanField(help_text='An existing object keeps the number it has.')
+    pattern = serializers.CharField(allow_null=True, help_text='The name with ### for the number.')
+    current = serializers.CharField(allow_null=True, help_text='The name the object has now.')
+    excluded = serializers.CharField(allow_null=True, help_text='The exclusion tag, when the object has it.')
 
 
 class ReserveSerializer(SuggestSerializer):

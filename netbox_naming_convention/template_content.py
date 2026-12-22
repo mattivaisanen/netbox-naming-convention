@@ -6,7 +6,7 @@ from django.urls import reverse
 from netbox.plugins import PluginTemplateExtension
 
 from .kinds import KINDS
-from .matching import find_rule, kind_rules
+from .matching import find_rule, kind_rules, rule_label
 from .models import AssignedName
 from .naming import follows, suggest
 from .settings import get_setting
@@ -86,7 +86,9 @@ class ChangeRequestNaming(PluginTemplateExtension):
             hint = suggest(obj, rule)
             obj.name = requested
         return self.render('netbox_naming_convention/inc/change_request_alert.html', extra_context={
-            'assigned': assigned, 'rule': rule, 'fits': fits, 'name': obj.name,
+            'assigned': assigned, 'rule': rule_label(
+                assigned.rule if assigned else rule, request.user, name=assigned.rule_name if assigned else None,
+            ), 'fits': fits, 'name': obj.name,
             'suggested': hint.name if hint and hint.ready else None,
         })
 

@@ -73,4 +73,6 @@ class ReportObjectTable(RuleObjectTable):
 
     def render_rule(self, record):
         rule = getattr(record, 'naming_rule', None)
+        if getattr(record, 'naming_rule_hidden', False):
+            return _('(not shown)')
         return format_html('<a href="{}">{}</a>', rule.get_absolute_url(), rule) if rule else '—'

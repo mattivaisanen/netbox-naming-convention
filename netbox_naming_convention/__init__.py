@@ -16,7 +16,7 @@ class NamingConventionConfig(PluginConfig):
     name = 'netbox_naming_convention'
     verbose_name = 'Naming Convention'
     description = 'Name devices, virtual machines and racks from rules, with running numbers per series.'
-    version = '0.5.2'
+    version = '0.6.0'
     author = 'Matti'
     base_url = 'naming-convention'
     # Only claim what CI tests (.github/workflows/test.yml).
@@ -38,7 +38,7 @@ class NamingConventionConfig(PluginConfig):
 
     def ready(self):
         super().ready()
-        from . import signals
+        from . import settings, signals  # noqa: F401 - settings registers its check
         from .api import patches
 
         signals.connect()

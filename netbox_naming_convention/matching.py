@@ -17,6 +17,7 @@ names them, so nothing is filled in, flagged or refused.
 """
 from django.core.exceptions import FieldDoesNotExist
 from django.db.models import Manager
+from django.utils.translation import gettext as _
 
 from netbox.context import current_request
 
@@ -26,7 +27,8 @@ from .settings import get_setting
 
 __all__ = (
     'find_rule', 'rule_matches', 'object_tag_slugs', 'rules_queryset', 'ordered_rules', 'rule_objects',
-    'related_object', 'exclude_tag', 'is_excluded', 'kind_rules', 'forget_rules',
+    'related_object', 'exclude_tag', 'is_excluded', 'kind_rules', 'forget_rules', 'rule_label', 'visible_rules',
+    'with_shared_trees',
 )
 
 _LOOKUPS = {
@@ -89,6 +91,62 @@ def _with_ancestors(obj):
     return pks
 
 
+def _tree_paths(kind):
+    """Where an object of `kind` keeps nested values (role, region, location...): [(path, model)]."""
+    paths = []
+    for path in kind.roots.values():
+        model = kind.model
+        for step in path:
+            model = model._meta.get_field(step).related_model
+        if path and any(field.name == 'parent' for field in model._meta.fields):
+            paths.append((path, model))
+    return paths
+
+
+def with_shared_trees(objects, kind):
+    """
+    Go through `objects` (with their related objects selected), giving them
+    one shared copy of each tree of roles, regions, locations and so on.
+    Each tree is read once, so looking up parents costs no query per object.
+    """
+    paths = _tree_paths(kind)
+    trees = {}
+    for obj in objects:
+        for (*steps, last), model in paths:
+            holder = obj
+            for step in steps:
+                holder = related_object(holder, step)
+            pk = getattr(holder, f'{last}_id', None)
+            if pk is None:
+                continue
+            if model not in trees:
+                trees[model] = _load_tree(model)
+            if pk in trees[model]:
+                holder._state.fields_cache[last] = trees[model][pk]
+        yield obj
+
+
+def _load_tree(model):
+    """Every object of a nested model by pk, each linked to its parent."""
+    nodes = {node.pk: node for node in model.objects.all()}
+    for node in nodes.values():
+        if node.parent_id in nodes:
+            node._state.fields_cache['parent'] = nodes[node.parent_id]
+    return nodes
+
+
+def visible_rules(user):
+    """Pks of the rules `user` may view: other rules' names are not shown to them."""
+    return set(NamingRule.objects.restrict(user, 'view').values_list('pk', flat=True))
+
+
+def rule_label(rule, user, name=None):
+    """The rule's name (or `name`, when it was kept from earlier) for `user`, blanked when they may not view it."""
+    if rule is not None and rule.pk in visible_rules(user):
+        return name or str(rule)
+    return _('(not shown)')
+
+
 def related_object(device, name):
     """A foreign key of the device, or None (also when the id points nowhere)."""
     if getattr(device, f'{name}_id', None) is None:
@@ -122,7 +180,8 @@ def object_tag_slugs(device):
 
 def exclude_tag():
     """Slug of the tag that leaves objects out of naming, or '' when exclusion is off."""
-    return get_setting('exclude_tag') or ''
+    slug = get_setting('exclude_tag')
+    return slug if isinstance(slug, str) else ''  # a wrong type: see settings.check_settings()
 
 
 def is_excluded(obj, tag_slugs=None):
@@ -425,7 +484,7 @@ def rule_objects(rule, limit=None, objects=None):
     objects = objects.select_related(*related).prefetch_related('tags').order_by('name', 'pk')
     rules = ordered_rules([r for r in rules_queryset(kind) if r.pk != rule.pk] + [rule])
     out = []
-    for obj in objects.iterator(chunk_size=500):
+    for obj in with_shared_trees(objects.iterator(chunk_size=500), kind):
         slugs = {t.slug for t in obj.tags.all()}
         if is_excluded(obj, slugs) or not rule_matches(rule, obj, tag_slugs=slugs):
             continue
