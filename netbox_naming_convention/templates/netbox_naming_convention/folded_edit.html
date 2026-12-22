@@ -1,0 +1,12 @@
+{% extends 'generic/object_edit.html' %}
+
+{% block form %}
+  {% include 'netbox_naming_convention/inc/folded_form.html' %}
+  <script>
+    // A closed section hides the browser's message about a wrong value in it, so open it.
+    document.addEventListener('invalid', function (event) {
+      var fold = event.target.closest('details');
+      if (fold) fold.open = true;
+    }, true);
+  </script>
+{% endblock form %}

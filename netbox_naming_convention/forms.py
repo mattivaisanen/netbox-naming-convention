@@ -19,6 +19,7 @@ from utilities.forms.utils import get_field_value
 from utilities.forms.widgets import APISelect, DatePicker, HTMXSelect
 from virtualization.models import Cluster, VirtualMachineType
 
+from .form_sections import FoldedFieldSet, FoldedFormMixin
 from .kinds import DEVICE, KINDS
 from .models import EnforcementChoices, NamingRule, NumberSourceChoices, ObjectTypeChoices, RequiredValueChoices
 from .naming import RESERVE_LIMIT
@@ -43,7 +44,7 @@ def _many(label, model):
     return DynamicModelMultipleChoiceField(label=label, queryset=model.objects.all(), required=False)
 
 
-class NamingRuleForm(NetBoxModelForm):
+class NamingRuleForm(FoldedFormMixin, NetBoxModelForm):
     """
     The rule form. The object type and the number source are HTMXSelects:
     changing them draws the form again with only the fields that apply
@@ -125,21 +126,21 @@ class NamingRuleForm(NetBoxModelForm):
             kind_fieldset = FieldSet(*required, name=_('Kind of device (one of these is required)'))
         else:
             kind_fieldset = None
-        number = [name for name in (
-            'number_source', 'number_digits', 'number_first', 'number_last', 'skip_numbers', 'fill_gaps',
-            'number_scope', 'member_suffix', 'ip_pattern',
-        ) if name in self.fields]
         self.fieldsets = tuple(fieldset for fieldset in (
-            FieldSet('name', 'description', 'enabled', 'priority', 'object_type', 'tags', name=_('Rule')),
+            FieldSet('name', 'object_type', name=_('Rule')),
             kind_fieldset,
-            FieldSet(
-                *[name for name in own if name not in required], *self.SHARED_CONDITIONS,
-                name=_('Other conditions (optional)') if required else _('Conditions (optional)'),
-            ),
-            FieldSet('template', 'name_filters', 'name_match', 'required_values', name=_('Name')),
+            FieldSet('template', 'number_source', 'ip_pattern', 'number_digits', name=_('Name')),
             FieldSet('preview_object', name=_('Preview')),
-            FieldSet(*number, name=_('Number')),
             FieldSet('enforcement', name=_('Enforcement')),
+            FoldedFieldSet(
+                *[name for name in own if name not in required], *self.SHARED_CONDITIONS,
+                name=_('More Conditions') if required else _('Conditions'),
+            ),
+            FoldedFieldSet(
+                'name_filters', 'name_match', 'required_values', 'number_first', 'number_last', 'skip_numbers',
+                'fill_gaps', 'number_scope', 'member_suffix', name=_('Name and Number Options'),
+            ),
+            FoldedFieldSet('description', 'enabled', 'priority', 'tags', name=_('More About the Rule')),
         ) if fieldset is not None)
 
     def _fit_conditions(self, kind):
@@ -148,6 +149,7 @@ class NamingRuleForm(NetBoxModelForm):
             if name not in kind.condition_fields:
                 del self.fields[name]
         self.fields['statuses'].choices = kind.statuses.CHOICES
+        self.fold_defaults = {'required_values': list(kind.default_wait_for)}
         waits = dict(RequiredValueChoices.CHOICES)
         self.fields['required_values'].choices = [(key, waits[key]) for key in kind.wait_for]
         if not self.is_bound:
