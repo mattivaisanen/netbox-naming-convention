@@ -21,11 +21,16 @@ Changed:
 - Limits (constraints) on the permission to reserve names are applied.
 - Rules a user may not view are no longer named on the report, the object
   forms, the rule preview, change requests or in `suggest/`.
-- *Rename selected* is shown only to users who may both add and change that
-  kind of object, which NetBox's import needs.
+- *Rename Selected to the Suggested Names* is shown only to users who may both
+  add and change that kind of object, which NetBox's import needs.
 - The report and rule pages are several times faster with many objects.
 - The *Warn* setting is described as what it does: names that do not fit are
   listed on the rule page and in the naming report.
+- Enforcement, name match and number scope have short labels, with the
+  explanation below the field. Stored values are the same; only the `label` in
+  the REST API's answers is shorter.
+- Counts on the rule page are badges, and buttons use the same capitals as
+  NetBox.
 - Python 3.12 or later, as NetBox 4.7 needs.
 
 Fixed:
@@ -38,6 +43,8 @@ Fixed:
   changed.
 - Saving only some fields of an unnamed device in a script no longer uses up a
   number.
+- The rule list no longer shows *Import* and *Edit Selected* buttons, which
+  led to a page that does not exist.
 - Reserving a name whose text is too long gives an error message instead of a
   server error.
 

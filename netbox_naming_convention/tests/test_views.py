@@ -47,6 +47,13 @@ class ViewTests(NetBoxData, TestCase):
         self.assertContains(page, 'old-switch')  # does not follow the rule
         self.assertEqual(self.client.get(reverse(URL + 'namingrule_add')).status_code, 200)
 
+    def test_rule_list_has_no_buttons_without_a_page(self):
+        page = self.client.get(reverse(URL + 'namingrule_list'))
+        self.assertNotContains(page, 'action="None"')
+        self.assertNotContains(page, 'href="None"')
+        self.assertContains(page, reverse(URL + 'namingrule_add'))
+        self.assertContains(page, reverse(URL + 'namingrule_bulk_delete'))
+
     def test_rule_page_lists_only_objects_the_user_may_view(self):
         Device.objects.create(name='hidden-switch', site=self.elmton, role=self.access, device_type=self.x100)
         user = get_user_model().objects.create(username='rules-only')
@@ -296,7 +303,7 @@ class ViewTests(NetBoxData, TestCase):
         self.assertContains(page, f'name="pk" value="{drifted.pk}"')
         page = self.client.get(url, {'show': 'no_rule'})
         self.assertEqual([obj.pk for obj in page.context['report'].shown], [router.pk])
-        self.assertNotContains(page, 'Rename selected')
+        self.assertNotContains(page, 'Rename Selected')
         # Ticked objects are renamed by their own rules; one without a rule is left alone.
         page = self.client.post(reverse(URL + 'report_rename') + '?object_type=device',
                                 {'pk': [drifted.pk, unnamed.pk, router.pk, follows.pk]})
@@ -367,7 +374,7 @@ class ViewTests(NetBoxData, TestCase):
         self.assertContains(page, 'old-1')
         self.assertNotContains(page, 'Elmton switches')
         # Renames go through NetBox's import, which needs permission to add too.
-        self.assertNotContains(page, 'Rename selected')
+        self.assertNotContains(page, 'Rename Selected')
         self.assertEqual(self.client.post(reverse(URL + 'report_rename')).status_code, 403)
 
     @override_settings(EXEMPT_VIEW_PERMISSIONS=[])

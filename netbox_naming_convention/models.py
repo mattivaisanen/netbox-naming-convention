@@ -59,8 +59,8 @@ class NumberScopeChoices(ChoiceSet):
     NAME = 'name'
 
     CHOICES = (
-        (SHARED, _('Shared: counts per text before the number'), 'blue'),
-        (NAME, _('Whole name: counts per full name'), 'cyan'),
+        (SHARED, _('Shared'), 'blue'),
+        (NAME, _('Whole name'), 'cyan'),
     )
 
 
@@ -72,10 +72,10 @@ class NameMatchChoices(ChoiceSet):
     END = 'end'
 
     CHOICES = (
-        (EXACT, _('Exact: the whole name'), 'blue'),
-        (START, _('Starts with: anything may follow'), 'cyan'),
-        (CONTAINS, _('Contains: anything around it'), 'purple'),
-        (END, _('Ends with: anything may come before'), 'teal'),
+        (EXACT, _('Exact'), 'blue'),
+        (START, _('Starts with'), 'cyan'),
+        (CONTAINS, _('Contains'), 'purple'),
+        (END, _('Ends with'), 'teal'),
     )
 
 
@@ -85,9 +85,9 @@ class EnforcementChoices(ChoiceSet):
     REFUSE = 'refuse'
 
     CHOICES = (
-        (OFF, _('Off: only suggest and fill in'), 'gray'),
-        (WARN, _('Warn: list names that do not fit in the report'), 'yellow'),
-        (REFUSE, _('Refuse: new names must fit'), 'red'),
+        (OFF, _('Off'), 'gray'),
+        (WARN, _('Warn'), 'yellow'),
+        (REFUSE, _('Refuse'), 'red'),
     )
 
 
@@ -243,8 +243,9 @@ class NamingRule(NetBoxModel):
     name_match = models.CharField(
         verbose_name=_('name match'), max_length=10, choices=NameMatchChoices, default=NameMatchChoices.EXACT,
         help_text=_(
-            'Whether names may have other text around the rule\'s name. With "Starts with", SRV01-new and '
-            'SRV01-replica both follow SRV{n} as number 1. Suggested names have no extra text.'
+            'Whether names may have other text around the rule\'s name. Exact: none. Starts with: anything may '
+            'follow, so SRV01-new and SRV01-replica both follow SRV{n} as number 1. Contains: anything around it. '
+            'Ends with: anything may come before. Suggested names have no extra text.'
         ),
     )
     number_source = models.CharField(
@@ -286,6 +287,7 @@ class NamingRule(NetBoxModel):
     number_scope = models.CharField(
         verbose_name=_('number scope'), max_length=10, choices=NumberScopeChoices,
         default=NumberScopeChoices.SHARED,
+        help_text=_('Shared: counts per text before the number. Whole name: counts per full name.'),
     )
     member_suffix = models.CharField(
         verbose_name=_('member suffix'), max_length=20, blank=True,
@@ -297,6 +299,10 @@ class NamingRule(NetBoxModel):
     enforcement = models.CharField(
         verbose_name=_('enforcement'), max_length=10, choices=EnforcementChoices,
         default=EnforcementChoices.WARN,
+        help_text=_(
+            'Off: only suggest and fill in names. Warn: the same; names that do not fit are listed in the report. '
+            'Refuse: new names must fit.'
+        ),
     )
     comments = models.TextField(verbose_name=_('comments'), blank=True)
 
