@@ -50,7 +50,7 @@ class ChangeApprovalTests(NetBoxData, TestCase):
         self.assertEqual(NamingSeries.objects.get(key='device:exelswi').high_water, 1)
         change = ChangeRequest.objects.get(object_id=device.pk, action='create')
         page = self.client.get(change.get_absolute_url())
-        self.assertContains(page, 'was filled in by the naming rule "Elmton switches"')
+        self.assertContains(page, 'was set by the naming rule "Elmton switches"')
 
     def add(self):
         response = self.client.post(reverse('dcim:device_add'), self.form())
