@@ -79,6 +79,8 @@ class NamingRuleSerializer(NetBoxModelSerializer):
 
     def validate(self, data):
         data = super().validate(data)
+        if self.nested:
+            return data  # NetBox 4.7.0 passes the rule itself here, not its values
         kind = KINDS.get(data.get('object_type') or getattr(self.instance, 'object_type', None) or 'device')
         if kind is None:
             return data

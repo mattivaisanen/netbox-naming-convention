@@ -17,8 +17,8 @@ see kinds.py). "Device" below stands for any of them.
   that write in bulk) is checked here against a rule that refuses names.
   In the web UI, a name that doesn't fit a rule that warns gives a message
   once it is saved.
-- post_save: remembers which names a rule gave (AssignedName), for the
-  device page and change requests, and uses up a reservation of the name
+- post_save: remembers which names a rule gave (AssignedName), for
+  change requests and keeping a number, and uses up a reservation of the name
   (ReservedName). post_delete forgets the names a rule gave.
 - pre_delete: a device deleted while its create request in
   netbox-change-approval is still open (rejected, withdrawn, sent back,

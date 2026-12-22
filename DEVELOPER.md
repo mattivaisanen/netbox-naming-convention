@@ -28,7 +28,7 @@ does. `kinds.prepare(obj)` runs it at the start of `find_rule()` and
 `naming.render_name()`, and changes only empty fields.
 
 On the add forms the name stays locked while nothing a rule could match on
-is chosen yet (`kindsSet()` in `name_form.html`): a device needs role and
+is chosen yet (`missingNote()` in `name_form.html`): a device needs role and
 device type, other kinds any of their form fields besides status. Without
 that, the lock would drop the moment the empty form found no rule.
 
@@ -48,6 +48,8 @@ that, the lock would drop the moment the empty form found no rule.
 | `reference.py`, `views.TemplateReferenceView` | The template reference page linked from the rule form. Tests check it lists every value root and filter of `template.py`. |
 | `forms.py` | The rule form. `object_type` and `number_source` are `HTMXSelect`s: changing them draws the form again with only the conditions, *Wait for* values and number fields that apply (like NetBox's rack form does for rack types). |
 | `report.py`, `views.NamingReportView` | The naming report (see below). |
+| `search.py` | Rules in NetBox's global search. |
+| `settings.py` | Reads the settings, and checks their types with Django's system checks. |
 | `preview.py`, `views.NamingRulePreviewView` | The preview on the rule form (see below). |
 | `integrations.py` | Detects netbox-change-approval (no code depends on it). |
 
@@ -85,6 +87,32 @@ shows on every device form and in the rule preview, so a condition could
 otherwise read a password hash or a data source's credentials.
 `constraint_errors()` refuses such keys and unknown fields when a rule is
 saved.
+
+`with_shared_trees()` is used wherever many objects are gone through (the
+report, the rule page, renaming). It reads each tree of roles, regions,
+locations and so on once and links the objects to that copy, so walking
+`parent` costs no query per object.
+
+## Rule names and permissions
+
+Rules a user may not view are not named to them. `matching.rule_label()`
+blanks the name on the change request note and the rule preview, the report
+gets the visible rules from `visible_rules()`, and `suggest/` sends the rule
+with `name: null`, because the form script still needs to know that a rule
+matched.
+
+`naming.reserve()` checks the saved reservations against the constraints of
+the user's permission and rolls back when one is not allowed, like NetBox's
+own forms.
+
+## Disabling an emptied rule
+
+An empty condition means "any", so a rule that loses the last value of a
+condition is disabled in `signals.disable_emptied_rules()` (post_delete). Two
+notes tell it which rules listed the deleted value: `note_listing_rules()`
+(pre_delete) outside a request, and `note_removed_values()` (m2m_changed) in
+one, because NetBox takes the value off the rules before the plugin's
+pre_delete hook runs.
 
 ## Waiting for values
 
@@ -166,7 +194,10 @@ generic foreign key and is deleted with it (post_delete).
    NetBox's 200 characters), which NetBox's `to_objectchange()` writes into
    the change log entry. **post_save** then records the name in
    `AssignedName` (device, name, rule, how).
-5. Edit form: when the posted name equals `_naming_suggested` (put there by
+5. *Warn*: `_warn_misfit()` adds a message to the page once the save is
+   committed, at most `WARNINGS_SHOWN` per request. API requests and scripts
+   get none.
+6. Edit form: when the posted name equals `_naming_suggested` (put there by
    *Suggest again*) and still equals the rule's suggestion, post_clean
    records it as `suggested` in `AssignedName`, and pre_save adds "Name
    suggested by naming rule ..." to the change log message (the view sets
@@ -177,7 +208,7 @@ netbox-change-approval's change request page is a
 `PluginTemplateExtension.alerts()` for the model label
 `netbox_change_approval.changerequest`: just a string, so nothing is
 imported from that plugin, and it only ever matches when it is installed.
-`requested_device()` builds the device as the request would leave it (a
+`requested_object()` builds the device as the request would leave it (a
 pending create is already saved; for an update the `diff`'s new values are
 set on an in-memory copy). The note then says the name was filled in by the
 rule (from `AssignedName`), follows the rule, or doesn't (with the rule's
@@ -219,7 +250,7 @@ input, so the script builds its buttons and note again on
   a name that follows its rule starts locked like on add (the pencil unlocks
   it). When the suggestion differs from the name, a *Suggest again* button
   puts it in the field and adds `_naming_suggested=<name>` (see "Saving a
-  device", step 5).
+  device", step 6).
 
 The script is left out when there are no enabled rules. The setting
 `device_form` turns it off.
@@ -293,7 +324,7 @@ name, so the object a name was reserved for can take it (also under
 *Refuse*, where `check_typed_name()` says a number is reserved). post_save
 deletes a reservation of the saved object's name. Expired reservations are
 ignored when numbers are picked and deleted when their series reserves
-again. Reserving ignores the rule's *Wait for* fields (`_render(waits=False)`):
+again. Reserving ignores the rule's *Wait for* fields (`render_name(waits=False)`):
 the objects don't exist yet, only the template's values count.
 
 ## REST API: the wrapped serializers
@@ -319,12 +350,21 @@ script (which posts the rule's name with `_naming_auto=1`), the API wrapper
 and pre_save (a plain `save()`), not by validation alone. CSV import of
 virtual machines and racks needs a name for the same reason.
 
+## Patched NetBox internals
+
+Check these when NetBox changes:
+
+- `validate` of `DeviceSerializer`, `VirtualMachineSerializer` and
+  `RackSerializer`, and `get_fields` of the last two (`api/patches.py`).
+- The order of NetBox's own pre_delete hook and the plugin's (see *Disabling
+  an emptied rule*).
+
 ## Tests
 
 `tests/test_template.py` (no database), `tests/test_naming.py` (numbers,
 series, enforcement, editing, number from IP, two saves at once),
 `tests/test_api.py`, `tests/test_views.py` (rule pages, device form, CSV
-import) and `tests/test_change_approval.py` (skipped unless
-installed). With change-approval installed the other tests write as an
+import), `tests/test_uninstall.py` and `tests/test_change_approval.py`
+(skipped unless installed). With change-approval installed the other tests write as an
 approved change would (`NetBoxData.gated = False`), so its gate stays out of
 their way.

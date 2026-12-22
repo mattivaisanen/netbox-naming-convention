@@ -364,7 +364,8 @@ class ViewTests(NetBoxData, TestCase):
         user = get_user_model().objects.create(username='limited')
         for model, actions, *constraints in grants:
             permission = ObjectPermission.objects.create(
-                name=f'{model.__name__} {actions}', actions=actions, constraints=constraints[0] if constraints else None,
+                name=f'{model.__name__} {actions}', actions=actions,
+                constraints=constraints[0] if constraints else None,
             )
             permission.object_types.add(ObjectType.objects.get_for_model(model))
             permission.users.add(user)

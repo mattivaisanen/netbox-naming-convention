@@ -1,16 +1,32 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-22)
 
-Removed:
+After upgrading, check that your enabled rules still have the conditions you
+expect (see the second item under *Fixed*), and run
+`python manage.py reindex netbox_naming_convention` to find existing rules in
+the global search.
 
-- The *Naming* card on device, virtual machine and rack pages. The rule
-  page and the *Naming report* still show which names follow their rules.
+New:
+
+- Naming rules are in NetBox's global search.
+- *Warn* shows a warning in the web UI after saving a name that does not
+  follow its rule.
+- `suggest/` and `reserve/` are in the API schema.
+- A wrong type in the plugin's settings gives a warning in `manage.py`
+  commands.
 
 Changed:
 
 - Reserving names through the REST API needs a token that is allowed to
   write, like every other change through the API.
+- Limits (constraints) on the permission to reserve names are applied.
+- Rules a user may not view are no longer named on the report, the object
+  forms, the rule preview, change requests or in `suggest/`.
+- *Rename selected* is shown only to users who may both add and change that
+  kind of object, which NetBox's import needs.
+- The report and rule pages are several times faster with many objects.
+- Python 3.12 or later, as NetBox 4.7 needs.
 
 Fixed:
 
@@ -19,7 +35,16 @@ Fixed:
 - A rule is now also disabled when the last value of one of its conditions
   is deleted in the web UI or through the REST API. Before, the rule stayed
   enabled and matched more than intended. Rules already in that state are not
-  changed: check that your enabled rules still have the conditions you expect.
+  changed.
+- Saving only some fields of an unnamed device in a script no longer uses up a
+  number.
+- Reserving a name whose text is too long gives an error message instead of a
+  server error.
+
+Removed:
+
+- The *Naming* card on device, virtual machine and rack pages. The rule
+  page and the *Naming report* still show which names follow their rules.
 
 ## 0.5.2 (2026-11-21)
 
